@@ -347,7 +347,7 @@ export function CommandSearch() {
                 setActiveIndex(0)
               }}
               onKeyDown={handleKeyDown}
-              className="h-12 shadow-none border-0 px-2 text-[15px] focus-visible:ring-0 outline-none"
+              className="h-12 border-0 px-2 text-[15px] shadow-none outline-none focus-visible:ring-0"
             />
             <kbd className={cn(KEY_CLASS, "shrink-0")}>Esc</kbd>
           </div>

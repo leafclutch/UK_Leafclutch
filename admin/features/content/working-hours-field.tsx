@@ -114,6 +114,7 @@ export function WorkingHoursField({
                 id={`${id}-${day.toLowerCase()}`}
                 checked={!closed}
                 label={closed ? "Closed" : "Open"}
+                ariaLabel={`${day} opening hours`}
                 onChange={(open) => update(day, { closed: !open })}
               />
               <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 import { LoadingHeader, LoadingPage, LoadingTable } from "@/components/shared/page-skeleton"
 import { Skeleton } from "@/components/ui/skeleton"
 
+/** Mirrors the audit toolbar: a search field and four selects (actor, action, entity, date). */
 export default function AuditLoading() {
   return (
     <LoadingPage label="Loading audit log…">
@@ -14,6 +15,7 @@ export default function AuditLoading() {
         <Skeleton className="h-11 w-44 rounded-full" />
         <Skeleton className="h-11 w-48 rounded-full" />
         <Skeleton className="h-11 w-48 rounded-full" />
+        <Skeleton className="h-11 w-40 rounded-full" />
       </div>
       <LoadingTable columns={5} rows={8} />
     </LoadingPage>

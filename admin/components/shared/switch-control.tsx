@@ -9,6 +9,7 @@ export function SwitchControl({
   describedBy,
   disabled,
   label,
+  ariaLabel,
   onChange,
 }: {
   id: string
@@ -16,15 +17,24 @@ export function SwitchControl({
   describedBy?: string
   disabled?: boolean
   label: string
+  /** Accessible name when no external label points at `id`, e.g. per-row switches. */
+  ariaLabel?: string
   onChange: (checked: boolean) => void
 }) {
   return (
     <div
       onClick={(event) => {
+        // The wrapper is the click target for the label text; honour `disabled`
+        // here too, not only on the inner button.
+        if (disabled) return
         event.preventDefault()
         onChange(!checked)
       }}
-      className="flex cursor-pointer items-center gap-3 rounded-full border bg-muted/20 px-3 py-1.5"
+      aria-disabled={disabled || undefined}
+      className={cn(
+        "flex items-center gap-3 rounded-full border bg-muted/20 px-3 py-1.5",
+        disabled ? "cursor-not-allowed" : "cursor-pointer",
+      )}
     >
       <span className="text-sm text-muted-foreground">
         {label}
@@ -36,6 +46,7 @@ export function SwitchControl({
         role="switch"
         aria-checked={checked}
         aria-describedby={describedBy}
+        aria-label={ariaLabel}
         disabled={disabled}
         className={cn(
           "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",

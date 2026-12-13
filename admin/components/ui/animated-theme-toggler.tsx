@@ -7,13 +7,7 @@ import { flushSync } from "react-dom"
 import { cn } from "@/lib/utils"
 
 export type TransitionVariant =
-  | "circle"
-  | "square"
-  | "triangle"
-  | "diamond"
-  | "hexagon"
-  | "rectangle"
-  | "star"
+  "circle" | "square" | "triangle" | "diamond" | "hexagon" | "rectangle" | "star"
 
 interface AnimatedThemeTogglerProps extends React.ComponentPropsWithoutRef<"button"> {
   duration?: number
@@ -44,7 +38,7 @@ function getThemeTransitionClipPaths(
   cy: number,
   maxRadius: number,
   viewportWidth: number,
-  viewportHeight: number
+  viewportHeight: number,
 ): [string, string] {
   const toX = (x: number) => `${(x / viewportWidth) * 100}%`
   const toY = (y: number) => `${(y / viewportHeight) * 100}%`
@@ -84,12 +78,9 @@ function getThemeTransitionClipPaths(
     case "diamond": {
       // Slightly larger than the view-transition circle radius so axis-aligned coverage matches the circle reveal.
       const R = maxRadius * Math.SQRT2
-      const end = [
-        point(cx, cy - R),
-        point(cx + R, cy),
-        point(cx, cy + R),
-        point(cx - R, cy),
-      ].join(", ")
+      const end = [point(cx, cy - R), point(cx + R, cy), point(cx, cy + R), point(cx - R, cy)].join(
+        ", ",
+      )
       return [polygonCollapsed(point(cx, cy), 4), `polygon(${end})`]
     }
     case "hexagon": {
@@ -99,10 +90,7 @@ function getThemeTransitionClipPaths(
         const a = -Math.PI / 2 + (i * Math.PI) / 3
         verts.push(point(cx + R * Math.cos(a), cy + R * Math.sin(a)))
       }
-      return [
-        polygonCollapsed(point(cx, cy), 6),
-        `polygon(${verts.join(", ")})`,
-      ]
+      return [polygonCollapsed(point(cx, cy), 6), `polygon(${verts.join(", ")})`]
     }
     case "rectangle": {
       const halfW = Math.max(cx, viewportWidth - cx)
@@ -123,18 +111,13 @@ function getThemeTransitionClipPaths(
         const verts: string[] = []
         for (let i = 0; i < 5; i++) {
           const outerA = -Math.PI / 2 + (i * 2 * Math.PI) / 5
-          verts.push(
-            point(
-              cx + radius * Math.cos(outerA),
-              cy + radius * Math.sin(outerA)
-            )
-          )
+          verts.push(point(cx + radius * Math.cos(outerA), cy + radius * Math.sin(outerA)))
           const innerA = outerA + Math.PI / 5
           verts.push(
             point(
               cx + radius * innerRatio * Math.cos(innerA),
-              cy + radius * innerRatio * Math.sin(innerA)
-            )
+              cy + radius * innerRatio * Math.sin(innerA),
+            ),
           )
         }
         return `polygon(${verts.join(", ")})`
@@ -226,10 +209,7 @@ export const AnimatedThemeToggler = ({
       y = top + height / 2
     }
 
-    const maxRadius = Math.hypot(
-      Math.max(x, viewportWidth - x),
-      Math.max(y, viewportHeight - y)
-    )
+    const maxRadius = Math.hypot(Math.max(x, viewportWidth - x), Math.max(y, viewportHeight - y))
 
     const applyTheme = () => {
       const newTheme = !isDark
@@ -255,15 +235,12 @@ export const AnimatedThemeToggler = ({
       y,
       maxRadius,
       viewportWidth,
-      viewportHeight
+      viewportHeight,
     )
 
     const root = document.documentElement
     root.dataset.magicuiThemeVt = "active"
-    root.style.setProperty(
-      "--magicui-theme-toggle-vt-duration",
-      `${duration}ms`
-    )
+    root.style.setProperty("--magicui-theme-toggle-vt-duration", `${duration}ms`)
     // Pin the collapsed clip-path via CSS so Firefox does not paint the new
     // theme unclipped between snapshot and the ready.then() JS animation.
     root.style.setProperty("--magicui-theme-vt-clip-from", clipPath[0])
@@ -299,21 +276,13 @@ export const AnimatedThemeToggler = ({
               easing: shape === "star" ? "linear" : "ease-in-out",
               fill: "forwards",
               pseudoElement: "::view-transition-new(root)",
-            }
+            },
           )
           activeAnimRef.current = anim
         })
         .catch(() => {})
     }
-  }, [
-    shape,
-    fromCenter,
-    duration,
-    isDark,
-    isControlled,
-    onThemeChange,
-    cancelAnim,
-  ])
+  }, [shape, fromCenter, duration, isDark, isControlled, onThemeChange, cancelAnim])
 
   return (
     <button

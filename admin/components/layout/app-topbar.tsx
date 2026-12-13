@@ -87,15 +87,16 @@ export function AppTopbar() {
   return (
     <>
       <header className="sticky top-3 z-20 mx-4 mt-3 grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl bg-background/70 px-3 backdrop-blur-xl sm:px-4 lg:mx-6">
-        <div className="flex relative h-full min-w-0 items-center gap-3">
+        <div className="relative flex h-full min-w-0 items-center gap-3">
           <SidebarTrigger className="-ml-1 size-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" />
-          <Separator orientation="vertical" className="h-8 absolute top-1/2 -translate-y-1/2 left-8 " />
+          <Separator
+            orientation="vertical"
+            className="absolute top-1/2 left-8 h-8 -translate-y-1/2"
+          />
           <CommandSearch />
         </div>
-        <div className="flex h-full items-center justify-center">
-          {/* center content */}
-        </div>
-        <div className="flex h-full items-center justify-self-end gap-2">
+        <div className="flex h-full items-center justify-center">{/* center content */}</div>
+        <div className="flex h-full items-center gap-2 justify-self-end">
           <LondonClock />
           <AnimatedThemeToggler
             variant="circle"

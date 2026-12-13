@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-const subscribePlatform = () => () => { }
+const subscribePlatform = () => () => {}
 const getPlatform = (): "mac" | "other" =>
   /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent) ? "mac" : "other"
 const getServerPlatform = () => "other" as const
@@ -56,9 +56,7 @@ export function KeyboardShortcutsDialog({
               <dd className="flex shrink-0 items-center gap-1.5">
                 {shortcut.combos.map((combo, comboIndex) => (
                   <span key={combo.join("+")} className="flex items-center gap-1.5">
-                    {comboIndex > 0 && (
-                      <span className="text-xs text-muted-foreground">or</span>
-                    )}
+                    {comboIndex > 0 && <span className="text-xs text-muted-foreground">or</span>}
                     <span className="flex items-center gap-1">
                       {combo.map((key) => (
                         <kbd key={key} className={KBD_CLASS}>

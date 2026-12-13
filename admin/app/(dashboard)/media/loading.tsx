@@ -1,11 +1,7 @@
-import {
-  LoadingFilterPills,
-  LoadingHeader,
-  LoadingMediaCards,
-  LoadingPage,
-} from "@/components/shared/page-skeleton"
+import { LoadingHeader, LoadingMediaCards, LoadingPage } from "@/components/shared/page-skeleton"
 import { Skeleton } from "@/components/ui/skeleton"
 
+/** Mirrors the media toolbar: a search field and two selects. */
 export default function MediaLoading() {
   return (
     <LoadingPage label="Loading media…">
@@ -13,11 +9,10 @@ export default function MediaLoading() {
         title="Media library"
         description="Every image and document the site can use, and who uploaded it."
       />
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <Skeleton className="h-11 w-full max-w-xs rounded-full" />
-          <LoadingFilterPills labels={["All", "Public", "Private"]} />
-        </div>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Skeleton className="h-11 w-full max-w-xs rounded-full" />
+        <Skeleton className="h-11 w-40 rounded-full" />
+        <Skeleton className="h-11 w-40 rounded-full" />
       </div>
       <LoadingMediaCards />
     </LoadingPage>
