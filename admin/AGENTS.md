@@ -28,7 +28,7 @@ Runtime: Node 26 locally, npm 12.
 | Styling | Tailwind CSS (CSS-first, no config file) | 4.3.3 |
 | Components | shadcn/ui CLI, `base-nova` style, on **Base UI** | 4.23.1 / @base-ui/react 1.9.0 |
 | Icons | lucide-react | 1.81 |
-| Forms | react-hook-form + zod + @hookform/resolvers | 7.92 / 4.6 / 7.0 |
+| Forms | Controlled React state + field registry | — |
 | Server state | TanStack Query | 5.108 |
 | Tables | TanStack Table | 9.3 |
 | Rich text | Tiptap (`@tiptap/react`, `@tiptap/pm`, starter-kit) | 3.35 |
@@ -40,7 +40,7 @@ Runtime: Node 26 locally, npm 12.
 Notes that bite:
 
 - **shadcn here runs on Base UI, not Radix.** Do not add Radix primitives or copy Radix-based shadcn examples; check `@base-ui/react` first.
-- Several majors are newer than most examples online: **zod 4** (`z.email()`, not `z.string().email()`), **TanStack Table 9** (v8 examples do not drop in), **Tiptap 3**, **Vitest 5**. Check the installed types in `node_modules` before trusting a snippet.
+- Several majors are newer than most examples online: **TanStack Table 9** (v8 examples do not drop in), **Tiptap 3**, **Vitest 5**. Check the installed types in `node_modules` before trusting a snippet.
 - Tailwind 4 uses CSS variables and `@theme` in `app/globals.css`. There is no `tailwind.config.*`; do not create one.
 - Next 16 differs from older docs. Read `node_modules/next/dist/docs/` before using an unfamiliar API.
 
@@ -75,7 +75,7 @@ The suites live under `tests/`, mirroring the source tree (`tests/lib/`, `tests/
 
 - Server Components by default. Add `"use client"` only where hooks, browser APIs or event handlers need it, and keep the client boundary as small as possible.
 - Server state: TanStack Query on the client, direct fetches in Server Components. No `fetch` inside `useEffect`.
-- Forms: react-hook-form + `zodResolver`. Validation lives in a zod schema, not in JSX. Share schemas with API types where the backend already defines the rule.
+- Forms: use the field registry and shared form renderer for editor controls. Keep validation in the field/API contract, not in JSX, and share the contract with the backend where it already defines the rule.
 - Keyboard: shortcuts live in one global handler in `components/layout/app-topbar.tsx`. The page-level search field is focused by `/` and `Shift+K`; `⌘`/`Ctrl+S` clicks the visible `data-save-primary` button and `Shift+N` clicks `data-new-record` (each no-ops when absent or disabled, and `⌘S` works from inside fields and dialogs); `Shift+D` toggles the colour theme; `?` opens the shortcuts dialog (`components/layout/keyboard-shortcuts.tsx`), reachable from the account menu too. Claim `/` on `keydown` with `preventDefault` so the browser's native quick-find never wins, but ignore the unmodified shortcuts while an input, textarea, select or contenteditable is focused.
 - Dates use the shared `components/shared/date-picker.tsx` (shadcn Calendar in a popover), never a native `type="date"` input; it stores the same `yyyy-mm-dd` string.
 - Styling: Tailwind utilities and the CSS-variable tokens in `app/globals.css`, merged with `cn()` from `lib/utils`. No inline `style` objects, no new hard-coded hex colours — extend the tokens instead.
