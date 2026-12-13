@@ -1,10 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-
 import { createApproval, listApprovals, revokeApproval } from "@/lib/api/approvals"
 import type { Approval, ApprovalCreate } from "@/lib/api/types"
 import { requireRole, requireSessionUser } from "@/lib/auth/server"
+import { APPROVALS_TAG } from "@/lib/cache-tags"
+import { invalidateTag, revalidateAfterWrite } from "./revalidate"
 import { actionFailure, type ActionResult } from "./result"
 
 export async function loadApprovalsAction(): Promise<ActionResult<Approval[]>> {
@@ -26,7 +26,8 @@ export async function recordApproval(input: {
   try {
     const approval = await createApproval(input.approval)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(APPROVALS_TAG)
 
     return { ok: true, data: approval }
   } catch (error) {
@@ -43,7 +44,8 @@ export async function revokeApprovalAction(input: {
   try {
     const approval = await revokeApproval(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(APPROVALS_TAG)
 
     return { ok: true, data: approval }
   } catch (error) {

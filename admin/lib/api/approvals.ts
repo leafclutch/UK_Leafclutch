@@ -1,10 +1,13 @@
 import "server-only"
 
-import { cacheLife } from "next/cache"
+import { cacheLife, cacheTag } from "next/cache"
 
 import { asFormValues, asString } from "@/lib/forms"
+import { APPROVALS_TAG } from "@/lib/cache-tags"
+import { trim } from "@/lib/text"
 import type { FormValues } from "@/lib/types/forms"
-import { contentValues, listContent, readContent } from "./content"
+import { contentTag, contentValues, listContent, readContent } from "./content"
+import { assertId } from "./id"
 import { authedRequest, listAllPages } from "./server"
 import type { Approval, ApprovalCreate } from "./types"
 
@@ -30,6 +33,7 @@ export async function listApprovals(
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
   cacheLife({ stale: 60 })
+  cacheTag(APPROVALS_TAG)
 
   return listAllPages<Approval>(APPROVALS_PATH, status ? { status } : {})
 }
@@ -39,14 +43,12 @@ export async function createApproval(body: ApprovalCreate): Promise<Approval> {
 }
 
 export async function revokeApproval(id: string): Promise<Approval> {
+  assertId(id, "That approval could not be found.")
+
   return authedRequest<Approval>(`${APPROVALS_PATH}/${id}/revoke`, {
     method: "POST",
     body: {},
   })
-}
-
-function trim(value: string, length = 60): string {
-  return value.length > length ? `${value.slice(0, length - 1)}…` : value
 }
 
 function titleFor(collection: (typeof TARGET_COLLECTIONS)[number], values: FormValues): string {
@@ -75,6 +77,9 @@ function titleFor(collection: (typeof TARGET_COLLECTIONS)[number], values: FormV
 export async function loadApprovalTargets(): Promise<ApprovalTarget[]> {
   "use cache: private"
   cacheLife({ stale: 60 })
+  cacheTag(APPROVALS_TAG)
+  cacheTag(contentTag("projects"))
+  cacheTag(contentTag("proof-items"))
 
   const batches = await Promise.all(
     TARGET_COLLECTIONS.map(async (collection) => {
@@ -101,6 +106,7 @@ export async function loadApprovalTargets(): Promise<ApprovalTarget[]> {
                 : asString(asFormValues(values.payload).context) ||
                     asString(asFormValues(values.payload).quote) ||
                     asString(asFormValues(values.payload).website_url),
+              60,
             ),
           }
         }),

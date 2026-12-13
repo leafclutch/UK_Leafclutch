@@ -16,9 +16,17 @@ vi.mock("@/lib/api/server", () => ({
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }))
 
+const P1 = "11111111-1111-4111-8111-111111111111"
+const P2 = "22222222-2222-4222-8222-222222222222"
+const F1 = "33333333-3333-4333-8333-333333333333"
+const T1 = "44444444-4444-4444-8444-444444444444"
+const L1 = "55555555-5555-4555-8555-555555555555"
+const X1 = "66666666-6666-4666-8666-666666666666"
+const A1 = "77777777-7777-4777-8777-777777777777"
+
 function summary(overrides: Partial<ContentItemSummary>): ContentItemSummary {
   return {
-    id: "p1",
+    id: P1,
     collection: "projects",
     draft_state: "draft",
     draft_version_id: "v2",
@@ -64,13 +72,13 @@ describe("approval writes", () => {
     vi.mocked(authedRequest).mockResolvedValue({} as never)
 
     await createApproval({ project_version_id: "v2", approved_by: "Client" } as never)
-    await revokeApproval("a1")
+    await revokeApproval(A1)
 
     expect(authedRequest).toHaveBeenNthCalledWith(1, "/admin/approvals", {
       method: "POST",
       body: { project_version_id: "v2", approved_by: "Client" },
     })
-    expect(authedRequest).toHaveBeenNthCalledWith(2, "/admin/approvals/a1/revoke", {
+    expect(authedRequest).toHaveBeenNthCalledWith(2, `/admin/approvals/${A1}/revoke`, {
       method: "POST",
       body: {},
     })
@@ -82,18 +90,18 @@ describe("loadApprovalTargets", () => {
     vi.mocked(listAllPages).mockImplementation(async (path: string) =>
       path === "/admin/content/projects"
         ? ([
-            summary({ id: "p1", draft_version_id: "v2", published_version_id: "v1" }),
-            summary({ id: "p2", draft_version_id: null }),
+            summary({ id: P1, draft_version_id: "v2", published_version_id: "v1" }),
+            summary({ id: P2, draft_version_id: null }),
           ] as never)
         : ([] as never),
     )
-    respondWith({ p1: detail({ id: "p1", draft: { data: { title: "Roof refit" } } as never }) })
+    respondWith({ [P1]: detail({ id: P1, draft: { data: { title: "Roof refit" } } as never }) })
 
     const targets = await loadApprovalTargets()
 
     expect(targets).toHaveLength(1)
     expect(targets[0]).toMatchObject({
-      id: "p1",
+      id: P1,
       collection: "projects",
       title: "Roof refit",
       versionId: "v2",
@@ -103,9 +111,9 @@ describe("loadApprovalTargets", () => {
 
   it("falls back to a readable title for a project with no name", async () => {
     vi.mocked(listAllPages).mockImplementation(async (path: string) =>
-      path === "/admin/content/projects" ? ([summary({ id: "p1" })] as never) : ([] as never),
+      path === "/admin/content/projects" ? ([summary({ id: P1 })] as never) : ([] as never),
     )
-    respondWith({ p1: detail({ id: "p1", draft: { data: {} } as never }) })
+    respondWith({ [P1]: detail({ id: P1, draft: { data: {} } as never }) })
 
     await expect(loadApprovalTargets()).resolves.toMatchObject([
       { title: "Untitled project", meta: "" },
@@ -116,29 +124,29 @@ describe("loadApprovalTargets", () => {
     vi.mocked(listAllPages).mockImplementation(async (path: string) =>
       path === "/admin/content/proof-items"
         ? ([
-            summary({ id: "f1", collection: "proof-items" }),
-            summary({ id: "t1", collection: "proof-items" }),
-            summary({ id: "l1", collection: "proof-items" }),
-            summary({ id: "x1", collection: "proof-items" }),
+            summary({ id: F1, collection: "proof-items" }),
+            summary({ id: T1, collection: "proof-items" }),
+            summary({ id: L1, collection: "proof-items" }),
+            summary({ id: X1, collection: "proof-items" }),
           ] as never)
         : ([] as never),
     )
     respondWith({
-      f1: detail({
-        id: "f1",
+      [F1]: detail({
+        id: F1,
         draft: { data: { payload: { kind: "figure", label: "2.4 MW" } } } as never,
       }),
-      t1: detail({
-        id: "t1",
+      [T1]: detail({
+        id: T1,
         draft: { data: { payload: { kind: "testimonial", attribution_name: "Sandesh" } } } as never,
       }),
-      l1: detail({
-        id: "l1",
+      [L1]: detail({
+        id: L1,
         draft: {
           data: { payload: { kind: "logo", organisation_name: "Leafclutch" } },
         } as never,
       }),
-      x1: detail({ id: "x1", draft: { data: { payload: { kind: "other" } } } as never }),
+      [X1]: detail({ id: X1, draft: { data: { payload: { kind: "other" } } } as never }),
     })
 
     const targets = await loadApprovalTargets()
@@ -154,11 +162,11 @@ describe("loadApprovalTargets", () => {
   it("trims a long project context in the metadata line", async () => {
     const context = "a".repeat(70)
     vi.mocked(listAllPages).mockImplementation(async (path: string) =>
-      path === "/admin/content/proof-items" ? ([summary({ id: "f1" })] as never) : ([] as never),
+      path === "/admin/content/proof-items" ? ([summary({ id: F1 })] as never) : ([] as never),
     )
     respondWith({
-      f1: detail({
-        id: "f1",
+      [F1]: detail({
+        id: F1,
         draft: {
           data: { payload: { kind: "figure", label: "Figure", context } },
         } as never,

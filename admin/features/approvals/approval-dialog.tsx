@@ -20,6 +20,7 @@ import { useActionToast } from "@/hooks/use-action-toast"
 import { recordApproval } from "@/lib/actions/approvals"
 import type { ApprovalTarget } from "@/lib/api/approvals"
 import type { Approval, ApprovalCreate, Media } from "@/lib/api/types"
+import { ACCEPTED_MEDIA_TYPES } from "@/lib/media-types"
 import { addMonths, formatDate, londonToday, monthsBetween } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
@@ -204,7 +205,8 @@ export function ApprovalDialog({
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next) onClose()
+        // A slow save must not be dismissed (Escape/backdrop) mid-submit.
+        if (!next && !pending) onClose()
       }}
     >
       <DialogContent className="flex max-h-[min(90vh,52rem)] max-w-xl flex-col gap-0 overflow-hidden p-0">
@@ -370,6 +372,7 @@ export function ApprovalDialog({
                 <input
                   ref={fileInput}
                   type="file"
+                  accept={ACCEPTED_MEDIA_TYPES.join(",")}
                   className="hidden"
                   onChange={(event) => {
                     const file = event.target.files?.[0]

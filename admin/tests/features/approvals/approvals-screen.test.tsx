@@ -105,12 +105,21 @@ describe("the approvals queue", () => {
     expect(screen.getByText("Nothing to approve yet")).toBeInTheDocument()
   })
 
-  it("filters to the states that need a decision", async () => {
-    renderScreen()
+  it("filters the queue by state, defaulting to the work waiting on a decision", async () => {
+    renderScreen(
+      [approval()],
+      [target(), target({ id: "p2", versionId: "v2", title: "Solar array" })],
+    )
 
-    await userEvent.click(await screen.findByRole("button", { name: /Needs approval/ }))
+    // A record with no live approval for its version needs one, so the default
+    // view is that queue rather than the whole list.
+    expect((await screen.findAllByText("Solar array")).length).toBeGreaterThan(0)
+    expect(screen.queryByText("Leaf refit")).not.toBeInTheDocument()
 
-    expect(screen.getByText("Nothing matches")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /^Active/ }))
+
+    expect(screen.getAllByText("Leaf refit").length).toBeGreaterThan(0)
+    expect(screen.queryByText("Solar array")).not.toBeInTheDocument()
   })
 
   it("revokes an approval only after confirmation", async () => {
