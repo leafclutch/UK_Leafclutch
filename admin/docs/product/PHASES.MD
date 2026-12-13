@@ -139,7 +139,7 @@ Common functionality where applicable:
 - [ ] Identify and resolve performance issues.
 - [x] Review application security and dependencies.
 
-**Notes.** All four test tiers have landed: 603 unit and component tests under
+**Notes.** All four test tiers have landed: 630 unit and component tests under
 `tests/`, plus 23 Playwright journeys against the stub API (`e2e/`), and CI
 gates them (A-15). Responsive layouts still have no automated coverage, no axe
 accessibility gate exists, and the open performance defects (B-2, B-7) and the
@@ -203,7 +203,7 @@ The following principles will guide implementation throughout the project:
 - Additional functionality will be introduced based on actual business needs rather than unnecessary complexity.
 
 **Status (11 Dec 2026):** Phase 1 is complete. Phase 2's BFF authentication is built and now verified against a live Supabase project: password sign-in, first-time TOTP enrolment, `aal2` verification, `/auth/session` and `/auth/me`, the signed HttpOnly admin cookie, protected routes, role-aware navigation and admin-only page guards, invite acceptance, password reset, logout with `auth.sign_out`, and token redaction on the three callback routes. Phase 3's responsive shell, role-aware sidebar, header and account menu are built, with a route loading skeleton, an error boundary, empty states and contract-aware copy for `401`, `403`, `409` and `503`. Every screen now reads the API: the dashboard composes live counts, review queues and activity from the list endpoints, and sections, services, projects, proof, FAQs, legal pages, settings, media, enquiries, users and the audit log load real records and save through server actions. The collection screens submit for review, publish and unpublish, with the approval gate surfaced before publishing; the editor role sees no publish control. The header carries a `Ctrl`/`⌘` + `K` command search over pages, page sections, settings tabs and legal documents, filtered to the signed-in role's navigation. Products exist in the API as a placeholder-only collection under D-3; blog and careers are not in the Phase 1 contract. Enquiries, media and the audit log page with `next_cursor`; the dashboard still reads whole lists because it needs the totals. Still pending: previews (the `Frontend/` app is empty) and the dashboard
-aggregate endpoint (Phase 3). All four test tiers have landed: 603 unit and
+aggregate endpoint (Phase 3). All four test tiers have landed: 630 unit and
 component tests under `tests/`, plus 23 end-to-end journeys against the stub
 API, gated by CI (A-15). The security review's A-1…A-13 and A-15 are fixed and
 covered by `tests/security/` (86 cases); A-14, A-16 and the remaining

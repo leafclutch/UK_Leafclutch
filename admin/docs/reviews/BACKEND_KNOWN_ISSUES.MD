@@ -104,20 +104,8 @@ not match the partial-index predicates the public paths use.
 | P5 | Content index paging | Content list uses **OFFSET** (`decode_offset_cursor` → `.offset(offset).limit(limit+1)`, `app/services/admin_content.py:345-349`), unlike media/enquiries/audit which use keyset. | Keyset on `(published_sort_order, id)`, consistent with the other list routes. | OFFSET cost grows with page depth; keyset keeps deep pages flat. Pair with P4. |
 | P6 | Approvals — active and expiring | The service filters `revoked_at IS NULL` and, for expiry, `expires_on`. Indexes on `approvals`: only the two partial uniques `uq_approvals_active_project_version` / `uq_approvals_active_proof_item_version` (`docs/schema.md:105-106`). No `expires_on` index. | `CREATE INDEX ix_approvals_active_expiry ON approvals (expires_on) WHERE revoked_at IS NULL;` | The approvals screen and the dashboard's "expiring soon" block stop scanning the approval table. |
 | P7 | Audit activity counts | The dashboard activity block filters by `action` (`content.publish`, `content.draft`). Indexes on `audit_log`: `created_at`, `actor_user_id`, `(entity_type, entity_id)` (`docs/schema.md:126-128`) — no `action`. | `CREATE INDEX ix_audit_log_action_created_at ON audit_log (action, created_at DESC);` if the aggregate endpoint filters server-side. | The dashboard's publishes/edits counts use an index instead of filtering the whole audit window. |
-| P8 | Users list | `order_by(created_at DESC, id DESC)` with `disabled_at IS NULL` — `app/services/admin_users.py:32,65`. Only `ix_users_active_role (role) WHERE disabled_at IS NULL` (`docs/schema.md:761`) exists. | `(created_at DESC, id DESC)` if the table grows. | Low priority — small table today. |
-| P9 | Invites list | `order_by(created_at DESC, id DESC)` with a status condition — `app/services/admin_invites.py:92-100`. Only `ix_invites_email` (`docs/schema.md:268`). | `(created_at DESC, id DESC)` if pending invites grow. | Low priority. |
-| P10 | Version lists | `order_by(created_at DESC, id DESC)`, keyset — `app/services/admin_content.py:892-910`. No index on the version tables' `created_at`. | `(created_at DESC, id DESC)` on each `*_versions` table. | Low priority; grows with edit history. |
+| P8 | Version lists | `order_by(created_at DESC, id DESC)`, keyset — `app/services/admin_content.py:892-910`. No index on the version tables' `created_at`. | `(created_at DESC, id DESC)` on each `*_versions` table. | Low priority; grows with edit history. |
 
-### Audit and page sections — already covered
-
-- **Audit log**: `created_at`, `actor_user_id`, `(entity_type, entity_id)` all
-  indexed; the keyset tiebreak on `id` is the only part that falls back to a
-  filter within one timestamp. Fine at current volume.
-- **Page sections**: `uq_page_sections_live_position (position) WHERE deleted_at
-  IS NULL` (`docs/schema.md:401`) does match `loadSections`' ordering predicate
-  (`position, id`, live rows), so it is usable.
-
----
 
 ## 3. Performance — dashboard aggregate endpoint
 
@@ -371,18 +359,3 @@ contract; the admin app maps them to camelCase in `lib/api/dashboard.ts`.
 - The admin `loadDashboard` can switch to one
   `authedRequest<DashboardSummary>("/admin/dashboard")` call with no UI changes
   beyond field mapping.
-
----
-
-## Source files
-
-This file consolidates:
-
-- `Backend/docs/known-issues.md` (filed 2026-12-09) — section 1. That file has
-  been removed; its admin-app fixes and calls-to-review were dropped here, so
-  only the backend work remains.
-- The former `admin/docs/dashboard-aggregate-endpoint.md` — section 3. That file
-  has been removed; this section is now its only copy.
-
-This is now the single home for backend work the admin depends on. Update it in
-place rather than reviving the removed files.

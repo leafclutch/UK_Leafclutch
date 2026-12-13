@@ -13,14 +13,14 @@ stub-backed journeys.
 | Suite | Files | Tests |
 | --- | --- | --- |
 | `tests/security/` (A-1…A-13 regressions) | 13 | 86 |
-| `tests/lib/` (logic and transport) | 15 | - |
+| `tests/lib/` (logic and transport) | 20 | - |
 | `tests/features/` (component behaviour) | 30 | - |
 | `tests/components/` (shared UI) | 9 | - |
 | `tests/config/` (navigation and search) | 2 | - |
 | `tests/app/` (route handlers) | 6 | - |
 | `e2e/` (journeys) | 5 | 23 |
 
-603 unit and component tests pass, plus 23 end-to-end journeys against the stub API.
+630 unit and component tests pass, plus 23 end-to-end journeys against the stub API.
 
 `npm test` runs everything under `tests/`; `npm run e2e` runs Playwright. Both are wired into CI by
 `.github/workflows/admin-ci.yml` (A-15), alongside typecheck, lint, build and a full-history

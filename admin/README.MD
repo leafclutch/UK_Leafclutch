@@ -129,14 +129,14 @@ _Product / delivery_
 
 The documents are grouped by concern under `docs/`:
 
-| Folder               | Holds                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------- |
-| `docs/architecture/` | `ARCHITECTURE.md`, `CODE_MAP.md`                                                   |
-| `docs/auth/`         | `AUTH.md`                                                                          |
-| `docs/design/`       | `DESIGN.MD`                                                                        |
-| `docs/reviews/`      | `SECURITY_REVIEW.MD`, `BACKEND_KNOWN_ISSUES.MD`, `TEST_PLAN.md`, `REVIEW_GUIDE.md` |
-| `docs/product/`      | `Leafclutch_UK_Website_PRD.md`, `PHASES.MD`                                        |
-| `docs/adr/`          | Architecture decision records                                                      |
+| Folder               | Holds                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `docs/architecture/` | `ARCHITECTURE.md`, `CODE_MAP.md`                                                                      |
+| `docs/auth/`         | `AUTH.md`                                                                                             |
+| `docs/design/`       | `DESIGN.MD`                                                                                           |
+| `docs/reviews/`      | `SECURITY_REVIEW.MD`, `BACKEND_KNOWN_ISSUES.MD`, `TEST_PLAN.md`, `REVIEW_GUIDE.md`, `PRE_PR_AUDIT.MD` |
+| `docs/product/`      | `Leafclutch_UK_Website_PRD.md`, `PHASES.MD`                                                           |
+| `docs/adr/`          | Architecture decision records                                                                         |
 
 **Document map**
 
@@ -145,6 +145,7 @@ The documents are grouped by concern under `docs/`:
 | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md)                 | BFF design, data flow diagrams, request paths, layers, runtime assumptions  | Current   |
 | [`docs/architecture/CODE_MAP.md`](docs/architecture/CODE_MAP.md)                         | Folder structure, directory responsibilities and where to find X            | Living    |
 | [`docs/reviews/REVIEW_GUIDE.md`](docs/reviews/REVIEW_GUIDE.md)                           | Reviewer orientation, per-area checks, checklists, traps and commands       | Living    |
+| [`docs/reviews/PRE_PR_AUDIT.MD`](docs/reviews/PRE_PR_AUDIT.MD)                           | Pre-PR audit of bugs, risks and bad practices                               | Current   |
 | [`docs/auth/AUTH.md`](docs/auth/AUTH.md)                                                 | Auth flows, cookies, guards, reset, invites, preview                        | Current   |
 | [`docs/design/DESIGN.MD`](docs/design/DESIGN.MD)                                         | Design tokens, components, patterns, accessibility and governance           | Current   |
 | [`docs/reviews/SECURITY_REVIEW.MD`](docs/reviews/SECURITY_REVIEW.MD)                     | Admin-only security and correctness review, with remediation status         | Current   |
