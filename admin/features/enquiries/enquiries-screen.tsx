@@ -35,7 +35,7 @@ import {
   Undo2,
   X,
 } from "lucide-react"
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Chip } from "@/components/shared/chip"
 import { DatePicker } from "@/components/shared/date-picker"
@@ -53,6 +53,7 @@ import { InlineAlert } from "@/components/shared/inline-alert"
 import { PageHeader } from "@/components/shared/page-header"
 import { PersonAvatar } from "@/components/shared/person-avatar"
 import { SearchInput } from "@/components/shared/search-input"
+import { UnsavedChangesGuard } from "@/components/shared/unsaved-changes-guard"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -338,7 +339,7 @@ export function EnquiriesScreen({
   initialRecordId?: string | null
 }) {
   const queryClient = useQueryClient()
-  const { trackResult } = useActionToast()
+  const { track, trackResult } = useActionToast()
   const [activeId, setActiveId] = useState<string | null>(initialRecordId)
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
     Object.fromEntries(initialRecords.map((record) => [record.id, toDraft(record)])),
@@ -358,6 +359,15 @@ export function EnquiriesScreen({
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const searchTimer = useRef<number | null>(null)
+
+  // Clear a pending search debounce on unmount so it cannot fire late.
+  useEffect(
+    () => () => {
+      if (searchTimer.current) window.clearTimeout(searchTimer.current)
+    },
+    [],
+  )
+
   const reduceMotion = useReducedMotion() ?? false
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -423,17 +433,27 @@ export function EnquiriesScreen({
   )
 
   const active = records.find((record) => record.id === activeId)
-  const draft = active ? (drafts[active.id] ?? toDraft(active)) : undefined
-  const savedDraft = active ? (saved[active.id] ?? toDraft(active)) : undefined
+  const liveDraft = active ? toDraft(active) : undefined
+  const storedDraft = active ? (drafts[active.id] ?? liveDraft) : undefined
+  const storedSaved = active ? (saved[active.id] ?? liveDraft) : undefined
+  // Keep the stored draft only while it has unsaved edits; otherwise read the
+  // live record, so a refetch shows another admin's change instead of a stale copy.
+  const statusDirty = Boolean(active) && storedDraft?.status !== storedSaved?.status
+  const repliedDirty =
+    Boolean(active) && storedDraft?.first_replied_at !== storedSaved?.first_replied_at
+  const dirty = statusDirty || repliedDirty
+  const anyDirty = records.some((record) => {
+    const storedDraftFor = drafts[record.id] ?? toDraft(record)
+    const savedDraftFor = saved[record.id] ?? toDraft(record)
+    return (
+      storedDraftFor.status !== savedDraftFor.status ||
+      storedDraftFor.first_replied_at !== savedDraftFor.first_replied_at
+    )
+  })
+  const draft = dirty ? storedDraft : liveDraft
   const [repliedDate = "", repliedTime = ""] = (draft?.first_replied_at ?? "")
     .slice(0, 16)
     .split("T")
-  const dirty =
-    Boolean(active) &&
-    (draft?.status !== savedDraft?.status ||
-      draft?.first_replied_at !== savedDraft?.first_replied_at)
-  const statusDirty = Boolean(active) && draft?.status !== savedDraft?.status
-  const repliedDirty = Boolean(active) && draft?.first_replied_at !== savedDraft?.first_replied_at
   const dragging = records.find((record) => record.id === draggingId)
   const filtersActive = query.trim().length > 0 || fromDate.length > 0 || toDate.length > 0
 
@@ -442,7 +462,8 @@ export function EnquiriesScreen({
 
     if (searchTimer.current) window.clearTimeout(searchTimer.current)
     searchTimer.current = window.setTimeout(() => {
-      setFilters({ q: value, from: fromDate, to: toDate })
+      // Read the latest date range so a date picked during the debounce is kept.
+      setFilters((current) => ({ ...current, q: value }))
     }, 250)
   }
 
@@ -520,8 +541,8 @@ export function EnquiriesScreen({
   })
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const name = findRecord(queryClient, queryKey, id)?.name ?? "Enquiry"
+    mutationFn: async (input: { id: string; name: string }) => {
+      const { id, name } = input
 
       unwrapResult(
         await trackResult(removeEnquiry({ id, path: "/enquiries" }), {
@@ -532,7 +553,7 @@ export function EnquiriesScreen({
 
       return id
     },
-    onMutate: async (id: string) => {
+    onMutate: async ({ id }: { id: string; name: string }) => {
       const key = queryKey
       await queryClient.cancelQueries({ queryKey: key })
       const previous = queryClient.getQueryData<InfiniteData<EnquiryPage, string | null>>(key)
@@ -540,7 +561,7 @@ export function EnquiriesScreen({
 
       return { key, previous }
     },
-    onError: (_error, _id, context) => {
+    onError: (_error, _input, context) => {
       if (context?.previous) queryClient.setQueryData(context.key, context.previous)
     },
   })
@@ -602,6 +623,71 @@ export function EnquiriesScreen({
     saveMutation.mutate()
   }
 
+  /**
+   * Persist every dirty enquiry, for the unsaved-changes guard: its Save must
+   * not write only the open enquiry and lose the others' edits.
+   */
+  async function saveAll(): Promise<boolean> {
+    if (pending) return false
+
+    const jobs = records.filter((record) => {
+      const storedDraftFor = drafts[record.id] ?? toDraft(record)
+      const savedDraftFor = saved[record.id] ?? toDraft(record)
+      return (
+        storedDraftFor.status !== savedDraftFor.status ||
+        storedDraftFor.first_replied_at !== savedDraftFor.first_replied_at
+      )
+    })
+
+    if (jobs.length === 0) return true
+
+    try {
+      const results = await track(
+        Promise.all(
+          jobs.map((record) => {
+            const stored = drafts[record.id] ?? toDraft(record)
+            return saveEnquiry({
+              id: record.id,
+              patch: {
+                status: stored.status,
+                first_replied_at: stored.first_replied_at
+                  ? new Date(stored.first_replied_at).toISOString()
+                  : null,
+              },
+              path: "/enquiries",
+            })
+          }),
+        ).then((results) => {
+          const failure = results.find((result) => !result.ok)
+          if (failure && !failure.ok) throw new Error(failure.message)
+          return results
+        }),
+        {
+          pending: jobs.length > 1 ? "Saving enquiries…" : "Saving enquiry…",
+          success: "Changes saved",
+        },
+      )
+
+      results.forEach((result) => {
+        if (!result.ok) return
+        setRecords((current) =>
+          current.map((record) => (record.id === result.data.id ? result.data : record)),
+        )
+      })
+      setSaved((current) => {
+        const next = { ...current }
+        jobs.forEach((record) => {
+          next[record.id] = { ...(drafts[record.id] ?? toDraft(record)) }
+        })
+        return next
+      })
+
+      return true
+    } catch {
+      return false
+    }
+  }
+
   function discard() {
     if (!active) return
     setDrafts((current) => ({
@@ -614,9 +700,10 @@ export function EnquiriesScreen({
     if (!deleteTarget || pending) return
 
     const id = deleteTarget
+    const name = findRecord(queryClient, queryKey, id)?.name ?? "Enquiry"
     setDeleteTarget(null)
     if (active?.id === id) setActiveId(null)
-    deleteMutation.mutate(id)
+    deleteMutation.mutate({ id, name })
   }
 
   function addNote() {
@@ -1019,6 +1106,8 @@ export function EnquiriesScreen({
         confirmIcon={Trash2}
         onConfirm={remove}
       />
+
+      <UnsavedChangesGuard dirty={anyDirty} onSave={saveAll} />
     </div>
   )
 }

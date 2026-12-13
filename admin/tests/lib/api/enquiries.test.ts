@@ -20,6 +20,9 @@ vi.mock("@/lib/api/server", () => ({
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }))
 
+const E1 = "11111111-1111-4111-8111-111111111111"
+const E2 = "22222222-2222-4222-8222-222222222222"
+
 beforeEach(() => {
   vi.mocked(authedRequest).mockReset()
   vi.mocked(authedRequestText).mockReset()
@@ -30,7 +33,7 @@ beforeEach(() => {
 describe("enquiry reads", () => {
   it("hydrates every row of a page with its detail read", async () => {
     vi.mocked(fetchPage).mockResolvedValue({
-      items: [{ id: "e1" }, { id: "e2" }],
+      items: [{ id: E1 }, { id: E2 }],
       nextCursor: "c1",
     })
     vi.mocked(authedRequest).mockImplementation(async (path: string) => ({
@@ -39,30 +42,30 @@ describe("enquiry reads", () => {
 
     const page = await listEnquiryPage({ status: "New", q: "leaf" }, "cursor-0")
 
-    expect(page).toEqual({ items: [{ id: "e1" }, { id: "e2" }], nextCursor: "c1" })
+    expect(page).toEqual({ items: [{ id: E1 }, { id: E2 }], nextCursor: "c1" })
     expect(fetchPage).toHaveBeenCalledWith(
       "/admin/enquiries",
       { status: "New", q: "leaf", from: undefined, to: undefined },
       "cursor-0",
     )
-    expect(authedRequest).toHaveBeenCalledWith("/admin/enquiries/e1")
+    expect(authedRequest).toHaveBeenCalledWith(`/admin/enquiries/${E1}`)
   })
 
   it("reads every enquiry across pages", async () => {
-    vi.mocked(listAllPages).mockResolvedValue([{ id: "e1" }] as never)
-    vi.mocked(authedRequest).mockResolvedValue({ id: "e1" } as never)
+    vi.mocked(listAllPages).mockResolvedValue([{ id: E1 }] as never)
+    vi.mocked(authedRequest).mockResolvedValue({ id: E1 } as never)
 
-    await expect(listEnquiries()).resolves.toEqual([{ id: "e1" }])
+    await expect(listEnquiries()).resolves.toEqual([{ id: E1 }])
   })
 
   it("reads one enquiry and patches its status", async () => {
     vi.mocked(authedRequest).mockResolvedValue({} as never)
 
-    await readEnquiry("e1")
-    await patchEnquiry("e1", { status: "Closed" })
+    await readEnquiry(E1)
+    await patchEnquiry(E1, { status: "Closed" })
 
-    expect(authedRequest).toHaveBeenNthCalledWith(1, "/admin/enquiries/e1")
-    expect(authedRequest).toHaveBeenNthCalledWith(2, "/admin/enquiries/e1", {
+    expect(authedRequest).toHaveBeenNthCalledWith(1, `/admin/enquiries/${E1}`)
+    expect(authedRequest).toHaveBeenNthCalledWith(2, `/admin/enquiries/${E1}`, {
       method: "PATCH",
       body: { status: "Closed" },
     })
@@ -71,14 +74,16 @@ describe("enquiry reads", () => {
   it("adds a note and deletes an enquiry", async () => {
     vi.mocked(authedRequest).mockResolvedValue({} as never)
 
-    await addEnquiryNote("e1", "Called back")
-    await deleteEnquiry("e1")
+    await addEnquiryNote(E1, "Called back")
+    await deleteEnquiry(E1)
 
-    expect(authedRequest).toHaveBeenNthCalledWith(1, "/admin/enquiries/e1/notes", {
+    expect(authedRequest).toHaveBeenNthCalledWith(1, `/admin/enquiries/${E1}/notes`, {
       method: "POST",
       body: { body: "Called back" },
     })
-    expect(authedRequest).toHaveBeenNthCalledWith(2, "/admin/enquiries/e1", { method: "DELETE" })
+    expect(authedRequest).toHaveBeenNthCalledWith(2, `/admin/enquiries/${E1}`, {
+      method: "DELETE",
+    })
   })
 })
 

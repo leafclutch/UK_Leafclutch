@@ -14,11 +14,14 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/lib/actions/enquiries", () => actions)
 vi.mock("@/hooks/use-action-toast", () => ({
   useActionToast: () => ({
-    track: vi.fn(),
+    track: async (promise: Promise<unknown>) => await promise,
     trackResult: async (promise: Promise<unknown>) => await promise,
   }),
 }))
 vi.mock("@/hooks/use-reduced-motion", () => ({ useReducedMotion: () => true }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+}))
 
 import { EnquiriesScreen } from "@/features/enquiries/enquiries-screen"
 import type { EnquiryDetail } from "@/lib/api/types"
@@ -161,5 +164,26 @@ describe("one enquiry", () => {
     await waitFor(() =>
       expect(actions.removeEnquiry).toHaveBeenCalledWith({ id: "e1", path: "/enquiries" }),
     )
+  })
+})
+
+describe("the search filter", () => {
+  it("clears a pending search debounce on unmount", () => {
+    vi.useFakeTimers()
+    const clearSpy = vi.spyOn(window, "clearTimeout")
+
+    try {
+      const { unmount } = renderScreen()
+
+      fireEvent.change(screen.getByLabelText("Search enquiries"), { target: { value: "leeds" } })
+      clearSpy.mockClear()
+
+      unmount()
+
+      expect(clearSpy).toHaveBeenCalled()
+    } finally {
+      clearSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })

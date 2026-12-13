@@ -1,7 +1,8 @@
 import "server-only"
 
-import { cacheLife } from "next/cache"
+import { cacheLife, cacheTag } from "next/cache"
 
+import { ENQUIRIES_TAG } from "@/lib/cache-tags"
 import {
   authedRequest,
   authedRequestText,
@@ -9,9 +10,17 @@ import {
   listAllPages,
   type CursorPage,
 } from "./server"
+import { assertId } from "./id"
 import type { EnquiryDetail, EnquiryNote, EnquiryPatch, EnquiryStatus } from "./types"
 
 const ENQUIRIES_PATH = "/admin/enquiries"
+
+/** An enquiry path, with the id validated before interpolation. */
+function enquiryPath(id: string): string {
+  assertId(id, "That enquiry could not be found.")
+
+  return `${ENQUIRIES_PATH}/${id}`
+}
 
 export type EnquiryListFilters = {
   status?: EnquiryStatus
@@ -33,6 +42,7 @@ export async function listEnquiryPage(
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
   cacheLife({ stale: 60 })
+  cacheTag(ENQUIRIES_TAG)
 
   const params: Record<string, string | undefined> = {
     status: filters.status,
@@ -60,19 +70,19 @@ export async function listEnquiries(): Promise<EnquiryDetail[]> {
 }
 
 export async function readEnquiry(id: string): Promise<EnquiryDetail> {
-  return authedRequest<EnquiryDetail>(`${ENQUIRIES_PATH}/${id}`)
+  return authedRequest<EnquiryDetail>(enquiryPath(id))
 }
 
 export async function patchEnquiry(id: string, patch: EnquiryPatch): Promise<EnquiryDetail> {
-  return authedRequest<EnquiryDetail>(`${ENQUIRIES_PATH}/${id}`, { method: "PATCH", body: patch })
+  return authedRequest<EnquiryDetail>(enquiryPath(id), { method: "PATCH", body: patch })
 }
 
 export async function deleteEnquiry(id: string): Promise<void> {
-  await authedRequest<void>(`${ENQUIRIES_PATH}/${id}`, { method: "DELETE" })
+  await authedRequest<void>(enquiryPath(id), { method: "DELETE" })
 }
 
 export async function addEnquiryNote(id: string, body: string): Promise<EnquiryNote> {
-  return authedRequest<EnquiryNote>(`${ENQUIRIES_PATH}/${id}/notes`, {
+  return authedRequest<EnquiryNote>(`${enquiryPath(id)}/notes`, {
     method: "POST",
     body: { body },
   })

@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NextRequest } from "next/server"
 
 const h = vi.hoisted(() => ({
-  requireSessionUser: vi.fn(),
+  requireApiSessionUser: vi.fn(),
   exportEnquiries: vi.fn(),
 }))
 
-vi.mock("@/lib/auth/server", () => ({ requireSessionUser: h.requireSessionUser }))
+vi.mock("@/lib/auth/server", () => ({ requireApiSessionUser: h.requireApiSessionUser }))
 vi.mock("@/lib/api/enquiries", () => ({ exportEnquiries: h.exportEnquiries }))
 
 import { GET } from "@/app/api/admin/enquiries/export/route"
@@ -19,7 +19,7 @@ function request(query = ""): NextRequest {
 }
 
 beforeEach(() => {
-  h.requireSessionUser.mockResolvedValue({ id: "user-1", role: "admin" })
+  h.requireApiSessionUser.mockResolvedValue({ id: "user-1", role: "admin" })
   h.exportEnquiries.mockResolvedValue({ text: "id,status\n1,New", filename: "enquiries.csv" })
 })
 
@@ -61,7 +61,7 @@ describe("GET /api/admin/enquiries/export", () => {
   })
 
   it("refuses an editor", async () => {
-    h.requireSessionUser.mockResolvedValue({ id: "user-2", role: "editor" })
+    h.requireApiSessionUser.mockResolvedValue({ id: "user-2", role: "editor" })
 
     const response = await GET(request())
 
@@ -70,19 +70,30 @@ describe("GET /api/admin/enquiries/export", () => {
     expect(h.exportEnquiries).not.toHaveBeenCalled()
   })
 
-  it("turns an export failure into a readable error response", async () => {
+  it("turns an export failure into a readable error response at the real status", async () => {
     h.exportEnquiries.mockRejectedValue(
       new ApiError({ status: 503, code: "dependency_unavailable", message: "Down" }),
     )
 
     const response = await GET(request())
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(503)
     await expect(response.json()).resolves.toMatchObject({
       error: {
         code: "unavailable",
         message: "We could not load or save this right now. Try again in a moment.",
       },
     })
+  })
+
+  it("returns the session status, not a redirect, when the session has ended", async () => {
+    h.requireApiSessionUser.mockRejectedValue(
+      new ApiError({ status: 401, code: "invalid_token", message: "Sign in again." }),
+    )
+
+    const response = await GET(request())
+
+    expect(response.status).toBe(401)
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "unauthenticated" } })
   })
 })

@@ -1,11 +1,11 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-
 import { addEnquiryNote, deleteEnquiry, listEnquiryPage, patchEnquiry } from "@/lib/api/enquiries"
 import type { CursorPage } from "@/lib/api/server"
 import type { EnquiryDetail, EnquiryNote, EnquiryPatch } from "@/lib/api/types"
 import { requireRole } from "@/lib/auth/server"
+import { ENQUIRIES_TAG } from "@/lib/cache-tags"
+import { invalidateTag, revalidateAfterWrite } from "./revalidate"
 import { actionFailure, type ActionResult } from "./result"
 
 export async function saveEnquiry(input: {
@@ -18,7 +18,8 @@ export async function saveEnquiry(input: {
   try {
     const enquiry = await patchEnquiry(input.id, input.patch)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(ENQUIRIES_TAG)
 
     return { ok: true, data: enquiry }
   } catch (error) {
@@ -35,7 +36,8 @@ export async function removeEnquiry(input: {
   try {
     await deleteEnquiry(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(ENQUIRIES_TAG)
 
     return { ok: true, data: { id: input.id } }
   } catch (error) {
@@ -70,7 +72,8 @@ export async function addEnquiryNoteAction(input: {
   try {
     const note = await addEnquiryNote(input.id, input.body)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(ENQUIRIES_TAG)
 
     return { ok: true, data: note }
   } catch (error) {
