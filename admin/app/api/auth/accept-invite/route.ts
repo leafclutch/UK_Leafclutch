@@ -2,13 +2,13 @@ import { NextResponse } from "next/server"
 import { isApiError } from "@/lib/api/errors"
 import { apiRequest } from "@/lib/api/http"
 import type { ApiSchemas } from "@/lib/api/types"
-import { getSupabaseConfig } from "@/lib/auth/env"
 import {
   assuranceStep,
   authError,
   finaliseSession,
   readJson,
-  sameOrigin,
+  requireSameOrigin,
+  requireSupabase,
 } from "@/lib/auth/route-helpers"
 import { clearInviteToken, readInviteToken } from "@/lib/auth/server"
 import { createSupabaseServerClient } from "@/lib/auth/supabase/server"
@@ -18,13 +18,8 @@ type AcceptBody = {
 }
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) {
-    return authError(403, "forbidden", "This request came from another site.")
-  }
-
-  if (!getSupabaseConfig()) {
-    return authError(503, "auth_unconfigured", "Authentication is not configured.")
-  }
+  const blocked = requireSameOrigin(request) ?? requireSupabase()
+  if (blocked) return blocked
 
   const token = await readInviteToken()
 

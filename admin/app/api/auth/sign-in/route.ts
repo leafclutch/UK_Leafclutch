@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server"
 import { recordAuthAudit } from "@/lib/auth/audit"
-import { getSupabaseConfig } from "@/lib/auth/env"
 import {
   assuranceStep,
   authError,
   clientIp,
   finaliseSession,
   readJson,
-  sameOrigin,
+  requireSameOrigin,
+  requireSupabase,
+  requireThrottle,
 } from "@/lib/auth/route-helpers"
 import { createSupabaseServerClient } from "@/lib/auth/supabase/server"
-import { clearFailures, isThrottled, recordFailure, retryAfterSeconds } from "@/lib/auth/throttle"
+import { clearFailures, recordFailure } from "@/lib/auth/throttle"
 
 type SignInBody = {
   email?: string
@@ -18,13 +19,8 @@ type SignInBody = {
 }
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) {
-    return authError(403, "forbidden", "This request came from another site.")
-  }
-
-  if (!getSupabaseConfig()) {
-    return authError(503, "auth_unconfigured", "Authentication is not configured.")
-  }
+  const blocked = requireSameOrigin(request) ?? requireSupabase()
+  if (blocked) return blocked
 
   const body = await readJson<SignInBody>(request)
   const email = body?.email?.trim().toLowerCase() ?? ""
@@ -35,17 +31,8 @@ export async function POST(request: Request) {
   }
 
   const throttleKey = `sign-in:${email}|${clientIp(request)}`
-
-  if (isThrottled(throttleKey)) {
-    const retryAfter = retryAfterSeconds(throttleKey)
-    const response = authError(
-      429,
-      "rate_limited",
-      "Too many attempts. Wait a few minutes and try again.",
-    )
-    response.headers.set("Retry-After", String(retryAfter))
-    return response
-  }
+  const throttled = requireThrottle(throttleKey)
+  if (throttled) return throttled
 
   const supabase = await createSupabaseServerClient()
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })

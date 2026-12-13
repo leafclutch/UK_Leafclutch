@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server"
-import { getSupabaseConfig } from "@/lib/auth/env"
-import { assuranceStep, authError, enrolTotp, sameOrigin } from "@/lib/auth/route-helpers"
+import {
+  assuranceStep,
+  authError,
+  enrolTotp,
+  requireSameOrigin,
+  requireSupabase,
+} from "@/lib/auth/route-helpers"
 import { createSupabaseServerClient } from "@/lib/auth/supabase/server"
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) {
-    return authError(403, "forbidden", "This request came from another site.")
-  }
-
-  if (!getSupabaseConfig()) {
-    return authError(503, "auth_unconfigured", "Authentication is not configured.")
-  }
+  const blocked = requireSameOrigin(request) ?? requireSupabase()
+  if (blocked) return blocked
 
   const supabase = await createSupabaseServerClient()
   const step = await assuranceStep(supabase)

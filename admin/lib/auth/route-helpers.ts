@@ -5,9 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { isApiError } from "@/lib/api/errors"
 import { apiRequest } from "@/lib/api/http"
 import type { AuthSessionResponse } from "@/lib/api/types"
+import { getSupabaseConfig } from "@/lib/auth/env"
 import { setAdminSessionFromResponse } from "@/lib/auth/server"
+import { isThrottled, retryAfterSeconds } from "@/lib/auth/throttle"
 
-export type AssuranceStep = "done" | "mfa" | "enrol"
+type AssuranceStep = "done" | "mfa" | "enrol"
 
 export async function readJson<T>(request: Request): Promise<T | null> {
   try {
@@ -48,6 +50,32 @@ export function sameOrigin(request: Request): boolean {
   } catch {
     return false
   }
+}
+
+/** A 403 when a BFF form post did not come from the app origin, else null. */
+export function requireSameOrigin(request: Request): NextResponse | null {
+  return sameOrigin(request)
+    ? null
+    : authError(403, "forbidden", "This request came from another site.")
+}
+
+/** A 503 when Supabase auth is not configured, else null. */
+export function requireSupabase(): NextResponse | null {
+  return getSupabaseConfig()
+    ? null
+    : authError(503, "auth_unconfigured", "Authentication is not configured.")
+}
+
+/** A 429 with the retry hint when the throttle key is over its limit, else null. */
+export function requireThrottle(
+  key: string,
+  message = "Too many attempts. Wait a few minutes and try again.",
+): NextResponse | null {
+  if (!isThrottled(key)) return null
+
+  const response = authError(429, "rate_limited", message)
+  response.headers.set("Retry-After", String(retryAfterSeconds(key)))
+  return response
 }
 
 /**

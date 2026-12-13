@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server"
 import { recordAuthAudit } from "@/lib/auth/audit"
 import { getSupabaseConfig, previewEnabled } from "@/lib/auth/env"
-import { authError, sameOrigin } from "@/lib/auth/route-helpers"
+import { requireSameOrigin } from "@/lib/auth/route-helpers"
 import { clearAdminSession, readAdminSession } from "@/lib/auth/server"
 import { createSupabaseServerClient } from "@/lib/auth/supabase/server"
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) {
-    return authError(403, "forbidden", "This request came from another site.")
-  }
+  const blocked = requireSameOrigin(request)
+  if (blocked) return blocked
 
   const admin = await readAdminSession()
 

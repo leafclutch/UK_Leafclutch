@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server"
-import { getSupabaseConfig } from "@/lib/auth/env"
-import { authError } from "@/lib/auth/route-helpers"
+import { authError, requireSupabase } from "@/lib/auth/route-helpers"
 import { createSupabaseServerClient } from "@/lib/auth/supabase/server"
 
 export async function GET() {
-  if (!getSupabaseConfig()) {
-    return authError(503, "auth_unconfigured", "Authentication is not configured.")
-  }
+  const notConfigured = requireSupabase()
+  if (notConfigured) return notConfigured
 
   const supabase = await createSupabaseServerClient()
   // getUser validates the token with Supabase; getSession would report a dead
