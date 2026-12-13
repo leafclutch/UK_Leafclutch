@@ -5,6 +5,7 @@ import { cacheLife } from "next/cache"
 import { SECTION_DEFINITIONS } from "@/config/section-fields"
 import { contentState, type ContentState } from "@/lib/content-state"
 import { asFormValues, asString } from "@/lib/forms"
+import { daysLeft, londonToday } from "@/lib/time"
 import type { FormValues } from "@/lib/types/forms"
 import type { ContentStatus, EnquiryDetail } from "./types"
 import { loadApprovalTargets, listApprovals, type ApprovalTarget } from "./approvals"
@@ -216,14 +217,6 @@ function timeAgo(iso: string): string {
   return relative.format(Math.round(hours / 24), "day")
 }
 
-function daysUntil(date: string): number {
-  const target = new Date(`${date}T00:00:00Z`).getTime()
-  const today = new Date()
-  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
-
-  return Math.round((target - start) / 86_400_000)
-}
-
 function stateOf(item: {
   draft_state: ContentStatus
   draft_version_id?: string | null
@@ -380,12 +373,19 @@ export async function loadDashboard({ isAdmin }: { isAdmin: boolean }): Promise<
   const since = new Date()
   since.setDate(since.getDate() - 30)
 
+  // Read only the window the dashboard shows — the 30-day counts and the six
+  // weekly chart buckets — rather than walking the whole 12-month retention.
+  // `from` is a civil date, so step 42 days back in London, not UTC.
+  const auditFromDate = new Date(`${londonToday()}T00:00:00Z`)
+  auditFromDate.setUTCDate(auditFromDate.getUTCDate() - 42)
+  const auditFrom = auditFromDate.toISOString().slice(0, 10)
+
   const [content, enquiries, approvals, recent, approvalTargets, media, users, invites] =
     await Promise.all([
       loadContentOverview(),
       isAdmin ? listEnquiries() : Promise.resolve([] as EnquiryDetail[]),
       listApprovals("active"),
-      isAdmin ? listAudit() : Promise.resolve([]),
+      isAdmin ? listAudit({ from: auditFrom }) : Promise.resolve([]),
       loadApprovalTargets(),
       listMedia(),
       isAdmin ? listUsers() : Promise.resolve([]),
@@ -402,8 +402,8 @@ export async function loadDashboard({ isAdmin }: { isAdmin: boolean }): Promise<
   const approvalsExpiring = approvals
     .flatMap((approval) => {
       if (!approval.expires_on) return []
-      const daysLeft = daysUntil(approval.expires_on)
-      if (daysLeft < 0 || daysLeft > 14) return []
+      const days = daysLeft(approval.expires_on)
+      if (days === null || days < 0 || days > 14) return []
 
       const versionId = approval.project_version_id ?? approval.proof_item_version_id ?? null
       const target = versionId ? targetByVersion.get(versionId) : undefined
@@ -421,7 +421,7 @@ export async function loadDashboard({ isAdmin }: { isAdmin: boolean }): Promise<
           recordKind,
           href: target ? `/approvals?record=${target.id}` : "/approvals",
           expires: dateFormat.format(new Date(`${approval.expires_on}T00:00:00Z`)),
-          daysLeft,
+          daysLeft: days,
         },
       ]
     })

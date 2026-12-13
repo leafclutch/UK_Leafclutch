@@ -89,6 +89,8 @@ describe("POST /api/auth/reset-password/request", () => {
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ ok: true })
+    // The send failed, so a password_reset must not be recorded.
+    expect(h.recordAuthAudit).not.toHaveBeenCalled()
   })
 
   it("rejects a request that is not an email address", async () => {

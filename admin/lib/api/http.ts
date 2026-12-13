@@ -89,6 +89,17 @@ async function sendRequest(path: string, options: ApiRequestOptions): Promise<Re
     // A configuration failure is our own ApiError and must keep its status.
     if (error instanceof ApiError) throw error
 
+    // A caller-cancelled request (for example a superseded React Query signal)
+    // is not a network fault and should not read as one.
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new ApiError({
+        status: 0,
+        code: "request_cancelled",
+        message: "The request was cancelled.",
+        cause: error,
+      })
+    }
+
     const timedOut = error instanceof DOMException && error.name === "TimeoutError"
 
     throw new ApiError({
@@ -118,7 +129,31 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     return undefined as T
   }
 
-  return readPayload(await response.text()) as T
+  const text = await response.text()
+
+  // A 2xx that carries no body, or a body that is not JSON, breaks the
+  // contract: reporting it as success would hide a real failure behind a
+  // success toast.
+  if (text.length === 0) {
+    throw new ApiError({
+      status: response.status,
+      code: "invalid_response",
+      message: "The service returned an empty response. Try again.",
+    })
+  }
+
+  let payload: unknown
+  try {
+    payload = JSON.parse(text)
+  } catch {
+    throw new ApiError({
+      status: response.status,
+      code: "invalid_response",
+      message: "The service returned an unexpected response. Try again.",
+    })
+  }
+
+  return payload as T
 }
 
 /** Read a binary or text response such as the enquiries CSV export. */
@@ -126,7 +161,11 @@ export async function apiRequestText(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<{ text: string; contentType: string | null; disposition: string | null }> {
-  const response = await sendRequest(path, options)
+  const response = await sendRequest(path, {
+    ...options,
+    // The shared transport defaults to JSON; a text export wants CSV.
+    headers: { Accept: "text/csv", ...options.headers },
+  })
 
   return {
     text: await response.text(),

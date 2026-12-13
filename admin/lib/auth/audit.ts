@@ -2,6 +2,7 @@ import "server-only"
 
 import { createHash } from "node:crypto"
 import { apiRequest } from "@/lib/api/http"
+import { clientIp } from "@/lib/auth/route-helpers"
 
 export type AuthAuditEvent = "sign_in_failed" | "sign_out" | "password_reset"
 
@@ -10,11 +11,11 @@ function hashEmail(email: string): string {
 }
 
 export function requestMetadata(request: Request): {
-  ip: string | null
+  ip: string
   userAgent: string | null
 } {
-  const forwarded = request.headers.get("x-forwarded-for")
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || null
+  // Use the trusted proxy hop, never the client-settable first X-Forwarded-For.
+  const ip = clientIp(request)
   const userAgent = request.headers.get("user-agent")?.slice(0, 512) || null
 
   return { ip, userAgent }

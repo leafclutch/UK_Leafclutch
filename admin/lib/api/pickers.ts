@@ -1,10 +1,12 @@
 import "server-only"
 
-import { cacheLife } from "next/cache"
+import { cacheLife, cacheTag } from "next/cache"
 
+import { MEDIA_TAG } from "@/lib/cache-tags"
 import { asFormValues, asString } from "@/lib/forms"
+import { trim } from "@/lib/text"
 import type { PickerRecord, PickerRecords } from "@/lib/types/pickers"
-import { contentValues, listContent, readContent } from "./content"
+import { contentTag, contentValues, listContent, readContent } from "./content"
 import { listMedia } from "./media"
 import type { Collection } from "./types"
 
@@ -20,10 +22,6 @@ async function recordsOf(collection: Collection): Promise<LoadedRecord[]> {
   return details.map((detail) => ({ id: detail.id, values: asFormValues(contentValues(detail)) }))
 }
 
-function trim(value: string, length = 70): string {
-  return value.length > length ? `${value.slice(0, length - 1)}…` : value
-}
-
 /**
  * Records the content pickers point at, loaded once per dashboard render.
  *
@@ -33,6 +31,11 @@ function trim(value: string, length = 70): string {
 export async function loadPickerRecords(): Promise<PickerRecords> {
   "use cache: private"
   cacheLife({ stale: 60 })
+  // Refresh when any collection a picker reads is written, or when media changes.
+  for (const collection of ["services", "service-categories", "projects", "proof-items"] as const) {
+    cacheTag(contentTag(collection))
+  }
+  cacheTag(MEDIA_TAG)
 
   const [services, categories, projects, proof, media] = await Promise.all([
     recordsOf("services"),
@@ -85,7 +88,7 @@ export async function loadPickerRecords(): Promise<PickerRecords> {
   }
 
   const mediaRecords: PickerRecord[] = media
-    .filter((record) => record.visibility === "public" && record.deleted_at === null)
+    .filter((record) => record.visibility === "public" && !record.deleted_at)
     .map((record) => {
       const type = record.mime_type.split("/")[1]?.toUpperCase() ?? "FILE"
       const dimensions = record.width && record.height ? `${record.width} × ${record.height}` : "—"

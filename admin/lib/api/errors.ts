@@ -149,6 +149,16 @@ export function describeApiError(error: unknown): ApiErrorPresentation {
   const reference = error.requestId
 
   if (error.status === 0) {
+    if (error.code === "request_cancelled") {
+      return {
+        kind: "unknown",
+        title: "Request cancelled",
+        description: "The request was cancelled before it finished.",
+        action: "retry",
+        reference,
+      }
+    }
+
     return {
       kind: "network",
       title: error.code === "request_timeout" ? "The service took too long" : "Connection problem",

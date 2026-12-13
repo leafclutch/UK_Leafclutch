@@ -75,4 +75,16 @@ describe("failed-attempt throttle (A-3)", () => {
     expect(isThrottled(blocked, now)).toBe(true)
     expect(isThrottled(other, now)).toBe(false)
   })
+
+  it("evicts the oldest entry at capacity so the map cannot grow without limit", () => {
+    const now = 10_000_000
+    const first = key()
+    for (let attempt = 0; attempt < 5; attempt += 1) recordFailure(first, now)
+    expect(isThrottled(first, now)).toBe(true)
+
+    // Fill past the cap; the oldest live key is dropped to make room.
+    for (let index = 0; index < 10_001; index += 1) recordFailure(key(), now)
+
+    expect(isThrottled(first, now)).toBe(false)
+  })
 })

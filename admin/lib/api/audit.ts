@@ -44,6 +44,7 @@ export async function listAudit(query: AuditQuery = {}): Promise<AuditEntry[]> {
   if (query.to) params.to = query.to
   if (query.actor_id) params.actor_id = query.actor_id
   if (query.entity_type) params.entity_type = query.entity_type
+  if (query.entity_id) params.entity_id = query.entity_id
 
   return listAllPages<AuditEntry>(AUDIT_PATH, params)
 }

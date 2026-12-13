@@ -72,31 +72,31 @@ describe("media and user wrapper paths", () => {
 
   it("builds every user path and verb", async () => {
     await listUsers()
-    await readUser("u1")
+    await readUser(ID)
     await listInvites()
     await createInvite({ email: "a@b.co", role: "Editor" } as never)
-    await patchUser("u1", { role: "Admin" })
-    await resetUserPassword("u1")
-    await resetUserMfa("u1")
-    await revokeInvite("i1")
-    await resendInvite("i1")
+    await patchUser(ID, { role: "Admin" })
+    await resetUserPassword(ID)
+    await resetUserMfa(ID)
+    await revokeInvite(ID)
+    await resendInvite(ID)
 
     expect(listAllPages).toHaveBeenNthCalledWith(1, "/admin/users")
     expect(listAllPages).toHaveBeenNthCalledWith(2, "/admin/users/invites", { status: "pending" })
     expect(vi.mocked(authedRequest).mock.calls).toEqual([
-      ["/admin/users/u1"],
+      [`/admin/users/${ID}`],
       ["/admin/users/invites", { method: "POST", body: { email: "a@b.co", role: "Editor" } }],
-      ["/admin/users/u1", { method: "PATCH", body: { role: "Admin" } }],
-      ["/admin/users/u1/password-reset", { method: "POST" }],
-      ["/admin/users/u1/mfa/reset", { method: "POST" }],
-      ["/admin/users/invites/i1", { method: "DELETE" }],
-      ["/admin/users/invites/i1/resend", { method: "POST" }],
+      [`/admin/users/${ID}`, { method: "PATCH", body: { role: "Admin" } }],
+      [`/admin/users/${ID}/password-reset`, { method: "POST" }],
+      [`/admin/users/${ID}/mfa/reset`, { method: "POST" }],
+      [`/admin/users/invites/${ID}`, { method: "DELETE" }],
+      [`/admin/users/invites/${ID}/resend`, { method: "POST" }],
     ])
   })
 
   it("builds the audit paths and only forwards set filters", async () => {
     await listAuditPage({ from: "2026-12-01", to: "2026-12-03" }, "c1")
-    await listAudit({ from: "2026-12-01", entity_type: "project", entity_id: undefined })
+    await listAudit({ from: "2026-12-01", entity_type: "project", entity_id: ID })
 
     expect(fetchPage).toHaveBeenCalledWith(
       "/admin/audit",
@@ -112,6 +112,7 @@ describe("media and user wrapper paths", () => {
     expect(listAllPages).toHaveBeenCalledWith("/admin/audit", {
       from: "2026-12-01",
       entity_type: "project",
+      entity_id: ID,
     })
   })
 })

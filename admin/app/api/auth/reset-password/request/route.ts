@@ -40,11 +40,14 @@ export async function POST(request: Request) {
   const origin = process.env.APP_BASE_URL ?? new URL(request.url).origin
   const supabase = await createSupabaseServerClient()
 
-  await supabase.auth.resetPasswordForEmail(email, {
+  const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin.replace(/\/+$/, "")}/admin/reset-password`,
   })
 
-  await recordAuthAudit({ event: "password_reset", email, request })
+  // Only audit a reset that was actually sent; the answer stays the same either way.
+  if (!resetError) {
+    await recordAuthAudit({ event: "password_reset", email, request })
+  }
 
   // Always the same answer: whether the address exists is not disclosed.
   return NextResponse.json({ ok: true })

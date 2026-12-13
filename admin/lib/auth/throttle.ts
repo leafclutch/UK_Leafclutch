@@ -36,7 +36,16 @@ export function isThrottled(key: string, now = Date.now()): boolean {
 }
 
 export function recordFailure(key: string, now = Date.now()): void {
-  if (attempts.size >= MAX_ENTRIES) sweepExpired(now)
+  if (attempts.size >= MAX_ENTRIES) {
+    sweepExpired(now)
+
+    // Still full of live entries: evict the oldest so a flood of unique keys
+    // cannot grow the map without limit.
+    if (attempts.size >= MAX_ENTRIES) {
+      const oldest = attempts.keys().next().value
+      if (oldest !== undefined) attempts.delete(oldest)
+    }
+  }
 
   const attempt = attempts.get(key)
 

@@ -43,6 +43,10 @@ export function useActionToast() {
           : (labels.error ?? messageOf(error)),
     })
 
+    // Mark the rejection handled so an ignored return value cannot surface as an
+    // unhandled rejection; an awaiter still receives the error.
+    void action.catch(() => {})
+
     return action
   }
 

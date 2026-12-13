@@ -212,6 +212,8 @@ export function AcceptInviteScreen({ invite }: AcceptInviteScreenProps) {
           busy={pending}
           error={error}
           onSubmit={verify}
+          onBack={() => router.push("/login")}
+          backLabel="Back to sign in"
           firstStepLabel="Set password"
         />
       ) : null}
@@ -224,6 +226,8 @@ export function AcceptInviteScreen({ invite }: AcceptInviteScreenProps) {
           busy={pending}
           error={error}
           onSubmit={verify}
+          onBack={() => router.push("/login")}
+          backLabel="Back to sign in"
           firstStepLabel="Set password"
         />
       ) : null}

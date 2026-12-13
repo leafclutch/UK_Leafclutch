@@ -43,8 +43,9 @@ function exportedAsyncFunctions(source: ts.SourceFile): { name: string; first: t
 }
 
 function actionFiles(): string[] {
+  // result.ts and revalidate.ts are shared helpers, not server actions.
   return readdirSync(ACTIONS_DIR)
-    .filter((file) => file.endsWith(".ts") && file !== "result.ts")
+    .filter((file) => file.endsWith(".ts") && file !== "result.ts" && file !== "revalidate.ts")
     .sort()
 }
 

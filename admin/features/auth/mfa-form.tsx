@@ -50,7 +50,15 @@ export function MfaForm({
   }
 
   return (
-    <Dialog open modal>
+    <Dialog
+      open
+      modal
+      onOpenChange={(next) => {
+        // Escape and any dismissal leave the step, so a user without their
+        // authenticator is not trapped when the screen offers a way back.
+        if (!next) onBack?.()
+      }}
+    >
       <DialogContent showCloseButton={false} className="max-w-md gap-5 p-7 sm:p-8">
         <div
           role="group"

@@ -104,16 +104,31 @@ describe("response handling", () => {
     await expect(apiRequest("/admin/media/1", { method: "DELETE" })).resolves.toBeUndefined()
   })
 
-  it("returns null for an empty body", async () => {
+  it("rejects an empty 2xx body instead of reporting success", async () => {
     fetchMock.mockResolvedValue(new Response("", { status: 200 }))
 
-    await expect(apiRequest("/admin/media/1")).resolves.toBeNull()
+    await expect(apiRequest("/admin/media/1")).rejects.toMatchObject({
+      status: 200,
+      code: "invalid_response",
+    })
   })
 
-  it("returns null for a body that is not JSON", async () => {
+  it("rejects a 2xx body that is not JSON", async () => {
     fetchMock.mockResolvedValue(new Response("<html>oops</html>", { status: 200 }))
 
-    await expect(apiRequest("/admin/media/1")).resolves.toBeNull()
+    await expect(apiRequest("/admin/media/1")).rejects.toMatchObject({
+      status: 200,
+      code: "invalid_response",
+    })
+  })
+
+  it("maps a caller-cancelled request to request_cancelled, not network_error", async () => {
+    fetchMock.mockRejectedValue(new DOMException("The operation was aborted.", "AbortError"))
+
+    await expect(apiRequest("/admin/media")).rejects.toMatchObject({
+      status: 0,
+      code: "request_cancelled",
+    })
   })
 
   it("turns an error envelope into an ApiError with the request id header", async () => {
@@ -182,5 +197,14 @@ describe("apiRequestText", () => {
       contentType: "text/csv; charset=utf-8",
       disposition: 'attachment; filename="enquiries.csv"',
     })
+  })
+
+  it("asks for CSV rather than the transport's default JSON", async () => {
+    vi.stubEnv("API_ORIGIN", ORIGIN)
+    fetchMock.mockResolvedValue(new Response("id\n", { status: 200 }))
+
+    await apiRequestText("/admin/enquiries/export")
+
+    expect(request().headers.get("Accept")).toBe("text/csv")
   })
 })

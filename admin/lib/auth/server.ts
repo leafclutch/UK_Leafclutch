@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
 import { cache } from "react"
-import { isApiError } from "@/lib/api/errors"
+import { ApiError, isApiError } from "@/lib/api/errors"
 import { apiRequest } from "@/lib/api/http"
 import type { AuthSessionResponse } from "@/lib/api/types"
 import type { Role } from "@/config/navigation"
@@ -97,8 +97,50 @@ export async function readSupabaseAccessToken(): Promise<string | null> {
   return data.session?.access_token ?? null
 }
 
+type SessionFailure = { status: number; code: string }
+
 /**
- * Resolve the signed-in staff user from the BFF cookie and `GET /auth/me`.
+ * Resolve the signed-in staff user, or describe why it failed.
+ *
+ * Pages turn a failure into a redirect; route handlers turn it into a 401/403
+ * JSON so a `fetch` caller is not sent the login HTML.
+ */
+async function resolveSessionUser(): Promise<SessionUser | SessionFailure> {
+  const admin = await readAdminSession()
+
+  if (!admin) return { status: 401, code: "invalid_token" }
+
+  if (previewEnabled() && admin.sub === PREVIEW_USER.id) return PREVIEW_USER
+
+  if (admin.aal !== "aal2") return { status: 403, code: "mfa_required" }
+
+  const token = await readSupabaseAccessToken()
+
+  if (!token) return { status: 401, code: "invalid_token" }
+
+  try {
+    const result = await apiRequest<AuthSessionResponse>("/auth/me", { token })
+
+    if (result.session.aal !== "aal2") return { status: 403, code: "mfa_required" }
+
+    return toSessionUser(result.user)
+  } catch (error) {
+    // Only a 401/403 is a session verdict; a 500/503 must reach the caller.
+    if (isApiError(error) && (error.status === 401 || error.status === 403)) {
+      return { status: error.status, code: error.code }
+    }
+
+    throw error
+  }
+}
+
+function isSessionFailure(value: SessionUser | SessionFailure): value is SessionFailure {
+  return "status" in value
+}
+
+/**
+ * Resolve the signed-in staff user for a page, redirecting to sign-in when the
+ * session has ended or needs MFA.
  *
  * `cache` dedupes the call within one render, so a layout and a page guard do
  * not produce two requests. The backend remains the authority on role.
@@ -108,42 +150,42 @@ export const requireSessionUser = cache(async (): Promise<SessionUser> => {
   // prerendering. Mark this render as request-time before any token work.
   await connection()
 
-  const admin = await readAdminSession()
+  const result = await resolveSessionUser()
 
-  if (!admin) redirect("/api/auth/session-error?reason=expired")
-
-  if (previewEnabled() && admin.sub === PREVIEW_USER.id) return PREVIEW_USER
-
-  if (admin.aal !== "aal2") redirect("/api/auth/session-error?reason=mfa")
-
-  const token = await readSupabaseAccessToken()
-
-  if (!token) redirect("/api/auth/session-error?reason=expired")
-
-  try {
-    const result = await apiRequest<AuthSessionResponse>("/auth/me", { token })
-
-    if (result.session.aal !== "aal2") {
-      redirect("/api/auth/session-error?reason=mfa")
-    }
-
-    return toSessionUser(result.user)
-  } catch (error) {
-    if (isApiError(error)) {
-      if (error.status === 401) {
-        redirect(
-          `/api/auth/session-error?reason=${error.code === "session_idle" ? "idle" : "expired"}`,
-        )
-      }
-      if (error.status === 403 && error.code === "mfa_required") {
-        redirect("/api/auth/session-error?reason=mfa")
-      }
-      if (error.status === 403) redirect("/no-access")
-    }
-
-    throw error
+  if (isSessionFailure(result)) {
+    if (result.status === 403 && result.code === "forbidden") redirect("/no-access")
+    if (result.status === 403) redirect("/api/auth/session-error?reason=mfa")
+    redirect(
+      `/api/auth/session-error?reason=${result.code === "session_idle" ? "idle" : "expired"}`,
+    )
   }
+
+  return result
 })
+
+/**
+ * The same guard for a JSON route handler: throw an `ApiError` (401/403)
+ * instead of redirecting, so the caller receives an error body, not the sign-in
+ * page, when its session has ended.
+ */
+export async function requireApiSessionUser(): Promise<SessionUser> {
+  const result = await resolveSessionUser()
+
+  if (isSessionFailure(result)) {
+    throw new ApiError({
+      status: result.status,
+      code: result.code,
+      message:
+        result.code === "mfa_required"
+          ? "Two-step verification is required."
+          : result.status === 403
+            ? "You do not have access."
+            : "Sign in again to continue.",
+    })
+  }
+
+  return result
+}
 
 export async function requireRole(role: Role): Promise<SessionUser> {
   const user = await requireSessionUser()
