@@ -63,19 +63,10 @@ function tabComplete(tab: SettingsTab, values: FormValues): boolean {
   )
 }
 
-function changedFields(tab: SettingsTab, values: FormValues, saved: FormValues): number {
-  return tab.groups
-    .flatMap((group) => group.fields)
-    .filter(
-      (field) =>
-        JSON.stringify(getFieldValue(values, field.name)) !==
-        JSON.stringify(getFieldValue(saved, field.name)),
-    ).length
-}
-
 export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
   const [active, setActive] = useState<SettingsTabId>(TAB_IDS[0] ?? "company")
   const [full, setFull] = useState(() => cloneValues(settings.values))
+  const [record, setRecord] = useState(settings.record)
   const [versionId, setVersionId] = useState(settings.record.draft_version_id)
   const [meta, setMeta] = useState({
     revision: settings.record.revision,
@@ -102,8 +93,9 @@ export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
 
     setPending(true)
 
-    const tab = SETTINGS_TABS.find((entry) => entry.id === active)?.title ?? "Settings"
-    const nextFull = { ...full, ...values[active] }
+    // The unsaved-changes guard saves every dirty tab, so merge them all into
+    // the single settings record rather than writing only the active tab.
+    const nextFull = SETTINGS_TABS.reduce((acc, tab) => ({ ...acc, ...values[tab.id] }), full)
     const result = await trackResult(
       saveContentDraft({
         collection: "site-settings",
@@ -111,8 +103,9 @@ export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
         data: nextFull,
         expectedVersionId: versionId,
         path: "/settings",
+        record,
       }),
-      { pending: `Saving ${tab} settings…`, success: `${tab} settings saved` },
+      { pending: "Saving settings…", success: "Settings saved" },
     )
 
     setPending(false)
@@ -121,13 +114,14 @@ export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
 
     inReviewEdit.reset()
     setFull(nextFull)
+    setRecord(result.data)
     setVersionId(result.data.draft_version_id)
     setMeta({
       revision: result.data.revision,
       updatedBy: result.data.updatedBy,
       updatedAt: result.data.updatedAt,
     })
-    setSaved((current) => ({ ...current, [active]: cloneValues(values[active]) }))
+    setSaved(splitByTab(nextFull))
 
     return true
   }
@@ -161,7 +155,7 @@ export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
   }
 
   const activeTab = SETTINGS_TABS.find((tab) => tab.id === active) ?? SETTINGS_TABS[0]
-  const state = contentState(settings.record)
+  const state = contentState(record)
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full flex-col lg:overflow-hidden">
@@ -285,42 +279,14 @@ export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
               onChange={(next) => {
                 const tab = active
                 inReviewEdit.intercept(
-                  settings.record.id,
-                  settings.record.draft_state === "in_review",
+                  record.id,
+                  record.draft_state === "in_review",
                   next,
                   (value) => setValues((current) => ({ ...current, [tab]: value })),
                 )
               }}
             />
           </motion.div>
-
-          {dirty[active] ? (
-            <div className="sticky bottom-0 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card/95 p-3 shadow-pop backdrop-blur">
-              <p className="text-sm text-muted-foreground tabular-nums">
-                {changedFields(activeTab, values[active], saved[active])} unsaved{" "}
-                {changedFields(activeTab, values[active], saved[active]) === 1
-                  ? "change"
-                  : "changes"}{" "}
-                in this section
-              </p>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="ghost" disabled={pending} onClick={discard}>
-                  <Undo2 aria-hidden="true" className="size-4" />
-                  Discard
-                </Button>
-                <Button
-                  type="button"
-                  data-save-primary=""
-                  aria-keyshortcuts="Control+S Meta+S"
-                  disabled={pending}
-                  onClick={save}
-                >
-                  <Save aria-hidden="true" className="size-4" />
-                  {pending ? "Saving…" : "Save changes"}
-                </Button>
-              </div>
-            </div>
-          ) : null}
         </div>
       </div>
 

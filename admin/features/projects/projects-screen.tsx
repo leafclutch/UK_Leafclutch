@@ -111,7 +111,7 @@ export function ProjectsScreen({
         slug: `untitled-${id.slice(0, 8)}`,
         path: "/projects",
       }),
-      { pending: "Creating project…", success: "Project created Successfully" },
+      { pending: "Creating project…", success: "Project created" },
     )
 
     setPending(false)

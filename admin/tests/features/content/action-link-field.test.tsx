@@ -12,7 +12,7 @@ function field(overrides: Partial<ActionLinkFieldDefinition> = {}): ActionLinkFi
 }
 
 describe("ActionLinkField", () => {
-  it("offers to add the button when none is stored", async () => {
+  it("opens the inputs without storing an empty pair", async () => {
     const onChange = vi.fn()
     render(<ActionLinkField field={field()} value={null} onChange={onChange} id={ID} />)
 
@@ -20,7 +20,34 @@ describe("ActionLinkField", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Add button/ }))
 
-    expect(onChange).toHaveBeenCalledWith({ label: "", href: "" })
+    expect(screen.getByLabelText("Label")).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it("stores the link once a field is typed", async () => {
+    const onChange = vi.fn()
+    render(<ActionLinkField field={field()} value={null} onChange={onChange} id={ID} />)
+
+    await userEvent.click(screen.getByRole("button", { name: /Add button/ }))
+    await userEvent.type(screen.getByLabelText("Label"), "G")
+
+    expect(onChange).toHaveBeenLastCalledWith({ label: "G", href: "" })
+  })
+
+  it("clears the pair to null when both fields are emptied", async () => {
+    const onChange = vi.fn()
+    render(
+      <ActionLinkField
+        field={field()}
+        value={{ label: "Go", href: "" }}
+        onChange={onChange}
+        id={ID}
+      />,
+    )
+
+    await userEvent.clear(screen.getByLabelText("Label"))
+
+    expect(onChange).toHaveBeenLastCalledWith(null)
   })
 
   it("treats a missing or non-object value as no button", () => {

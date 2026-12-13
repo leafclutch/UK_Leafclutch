@@ -1,6 +1,7 @@
 "use client"
 
 import { Link2, Plus, X } from "lucide-react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,8 +13,9 @@ import type { FormValue, FormValues } from "@/lib/types/forms"
 /**
  * A label and target pair from the `ActionLink` payload.
  *
- * The API stores this as an object or null, so the editor adds and removes the
- * whole link instead of leaving an empty pair behind.
+ * The API stores this as an object with both fields, or `null`. An empty pair is
+ * kept out of the payload, so an idle "Add button" never sends `{label: null,
+ * href: null}` that fails `ActionLink`.
  */
 export function ActionLinkField({
   field,
@@ -29,10 +31,27 @@ export function ActionLinkField({
   const link = isFormValues(value) ? value : null
   const label = asString(link?.label)
   const href = asString(link?.href)
+  const [starting, setStarting] = useState(false)
+  // Show the inputs while adding an empty link, without storing it until typed.
+  const editing = link !== null || starting
 
   function update(name: "label" | "href", next: string) {
     const base: FormValues = link ?? { label: "", href: "" }
-    onChange({ ...base, [name]: next })
+    const merged = { ...base, [name]: next }
+
+    // No label and no target means no button: store null, never an empty pair.
+    if (asString(merged.label).trim() === "" && asString(merged.href).trim() === "") {
+      setStarting(false)
+      onChange(null)
+      return
+    }
+
+    onChange(merged)
+  }
+
+  function remove() {
+    setStarting(false)
+    onChange(null)
   }
 
   return (
@@ -43,7 +62,7 @@ export function ActionLinkField({
       required={field.required}
       requiredAtPublish={field.requiredAtPublish}
     >
-      {link ? (
+      {editing ? (
         <div className="rounded-lg border bg-muted/20 p-3 sm:p-4">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div className="grid gap-1.5">
@@ -73,7 +92,7 @@ export function ActionLinkField({
           </div>
           {field.optional ? (
             <div className="mt-3 flex justify-end">
-              <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+              <Button type="button" variant="ghost" size="sm" onClick={remove}>
                 <X aria-hidden="true" className="size-4" />
                 Remove button
               </Button>
@@ -86,12 +105,7 @@ export function ActionLinkField({
             <Link2 aria-hidden="true" className="size-4" />
             No button on this section.
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onChange({ label: "", href: "" })}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => setStarting(true)}>
             <Plus aria-hidden="true" className="size-4" />
             Add button
           </Button>

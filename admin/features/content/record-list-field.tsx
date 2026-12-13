@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { FieldFrame } from "@/features/content/field-frame"
 import { asFormValueArray, asFormValues, asString } from "@/lib/forms"
@@ -82,6 +82,10 @@ export function RecordListField({
   renderField: RenderField
 }) {
   const rows = asFormValueArray(value).map((row) => asFormValues(row))
+
+  // One stable key per row: index keys lose input state on remove and reorder.
+  const [keys, setKeys] = useState<string[]>(() => rows.map(() => crypto.randomUUID()))
+
   const minItems = field.minItems ?? field.exactItems
   const maxItems = field.maxItems ?? field.exactItems
   const outside =
@@ -93,10 +97,12 @@ export function RecordListField({
   }
 
   function removeRow(index: number) {
+    setKeys((current) => current.filter((_, rowIndex) => rowIndex !== index))
     onChange(rows.filter((_, rowIndex) => rowIndex !== index))
   }
 
   function addRow() {
+    setKeys((current) => [...current, crypto.randomUUID()])
     onChange([...rows, emptyRow(field.fields)])
   }
 
@@ -107,6 +113,12 @@ export function RecordListField({
     const next = [...rows]
     const [entry] = next.splice(index, 1)
     next.splice(target, 0, entry)
+    setKeys((current) => {
+      const moved = [...current]
+      const [key] = moved.splice(index, 1)
+      moved.splice(target, 0, key)
+      return moved
+    })
     onChange(next)
   }
 
@@ -130,7 +142,7 @@ export function RecordListField({
             const title = firstText ? asString(row[firstText.name]) : ""
 
             return (
-              <div key={index} className="border-b last:border-b-0">
+              <div key={keys[index] ?? index} className="border-b last:border-b-0">
                 <div className="flex flex-wrap items-center gap-3 bg-muted/30 px-4 py-3">
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-medium tabular-nums ring-1 ring-border">
                     {index + 1}

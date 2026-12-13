@@ -101,6 +101,14 @@ export function ServicesScreen({
   async function add() {
     if (pending) return
 
+    // A service belongs to a category, so there is nothing to create until one
+    // exists. Open the category manager instead of sending an empty id (a 422).
+    const categoryId = categoryData.records[0]?.id
+    if (!categoryId) {
+      setCategoriesOpen(true)
+      return
+    }
+
     setPending(true)
 
     const id = crypto.randomUUID()
@@ -109,7 +117,7 @@ export function ServicesScreen({
         collection: "services",
         data: {
           collection: "services",
-          category_id: categoryData.records[0]?.id ?? "",
+          category_id: categoryId,
           title: "Untitled service",
           short_description: "Not set",
           long_description: null,
@@ -118,7 +126,7 @@ export function ServicesScreen({
         slug: `untitled-${id.slice(0, 8)}`,
         path: "/services",
       }),
-      { pending: "Creating service…", success: "Service created Successfully" },
+      { pending: "Creating service…", success: "Service created" },
     )
 
     setPending(false)
@@ -222,7 +230,10 @@ export function ServicesScreen({
               type="button"
               data-new-record=""
               aria-keyshortcuts="Shift+N"
-              disabled={pending}
+              disabled={pending || categoryData.records.length === 0}
+              title={
+                categoryData.records.length === 0 ? "Create a service category first" : undefined
+              }
               onClick={add}
             >
               <Plus aria-hidden="true" className="size-4" />

@@ -17,13 +17,17 @@ import {
 } from "@/lib/actions/content"
 import type { LoadedSection, SectionMeta } from "@/lib/api/content"
 import type { ContentVersion, ContentVersionSummary } from "@/lib/api/types"
-import { contentState, contentStateLabel, type ContentState } from "@/lib/content-state"
+import {
+  CONTENT_STATE_TONES,
+  contentState,
+  contentStateLabel,
+  type ContentState,
+} from "@/lib/content-state"
 import { cloneValues, isSameValues, asFormValues } from "@/lib/forms"
 import { formatDateTime } from "@/lib/time"
 import { SECTION_KEYS, type SectionKey } from "@/lib/types/content"
 import { SECTION_DEFINITIONS } from "@/config/section-fields"
 import type { FormValue, FormValues } from "@/lib/types/forms"
-import type { Tone } from "@/lib/tone"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/components/providers/session-provider"
 import { InlineAlert } from "@/components/shared/inline-alert"
@@ -41,13 +45,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-
-const SECTION_TONES: Record<ContentState, Tone> = {
-  draft: "neutral",
-  in_review: "warning",
-  published: "success",
-  unpublished_changes: "warning",
-}
 
 function initialValues(
   sections: Record<SectionKey, LoadedSection>,
@@ -132,6 +129,7 @@ export function SectionsEditor({ sections }: { sections: Record<SectionKey, Load
         data: { collection: "page-sections", payload: cloneValues(values[key]) },
         expectedVersionId: versions[key],
         path: "/sections",
+        record: section.record,
       }),
       {
         pending: `Saving ${SECTION_DEFINITIONS[key].title} section…`,
@@ -164,6 +162,16 @@ export function SectionsEditor({ sections }: { sections: Record<SectionKey, Load
 
   function discardSection(key: SectionKey) {
     setValues((current) => ({ ...current, [key]: cloneValues(saved[key]) }))
+  }
+
+  /** Persist every dirty section, for the unsaved-changes guard. */
+  async function saveAll(): Promise<boolean> {
+    for (const key of SECTION_KEYS) {
+      if (!dirty[key]) continue
+      if (!(await saveSection(key))) return false
+    }
+
+    return true
   }
 
   async function openHistory() {
@@ -315,7 +323,7 @@ export function SectionsEditor({ sections }: { sections: Record<SectionKey, Load
         title={activeDefinition.title}
         description={activeDefinition.description}
         badge={contentStateLabel(activeMeta.status)}
-        badgeTone={SECTION_TONES[activeMeta.status]}
+        badgeTone={CONTENT_STATE_TONES[activeMeta.status]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -448,7 +456,7 @@ export function SectionsEditor({ sections }: { sections: Record<SectionKey, Load
         onContinue={inReviewEdit.continueEditing}
       />
 
-      <UnsavedChangesGuard dirty={hasDirty} onSave={() => saveSection(active)} />
+      <UnsavedChangesGuard dirty={hasDirty} onSave={saveAll} />
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="max-w-xl">
@@ -466,6 +474,7 @@ export function SectionsEditor({ sections }: { sections: Record<SectionKey, Load
               loading={historyLoading}
               error={historyError}
               publishedVersionId={sections[active]?.record.published_version_id ?? null}
+              draftVersionId={sections[active]?.record.draft_version_id ?? null}
               canRestore={isAdmin}
               pending={pending}
               onRestore={restore}

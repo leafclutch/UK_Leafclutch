@@ -22,6 +22,7 @@ import {
 import type { Collection, ContentVersion, ContentVersionSummary } from "@/lib/api/types"
 import type { ContentRecord } from "@/lib/content-state"
 import { requireRole, requireSessionUser } from "@/lib/auth/server"
+import { formatUpdated } from "@/lib/time"
 import type { FormValues } from "@/lib/types/forms"
 import { actionFailure, type ActionResult } from "./result"
 
@@ -36,8 +37,23 @@ function failure(error: unknown): ActionResult<never> {
 
 /** Revalidate the write's route and the collection's read for read-your-writes. */
 function revalidateContent(collection: Collection, path: string) {
-  revalidatePath(path)
-  updateTag(contentTag(collection))
+  try {
+    revalidatePath(path)
+    updateTag(contentTag(collection))
+  } catch {
+    // A cache failure must not fail the write; the next read repopulates it.
+  }
+}
+
+/** Best-effort record for a committed draft whose read-back failed. */
+function recordFromVersion(record: ContentRecord, version: ContentVersion): ContentRecord {
+  return {
+    ...record,
+    revision: version.version_number,
+    draft_version_id: version.id,
+    updatedBy: version.created_by?.name ?? record.updatedBy,
+    updatedAt: formatUpdated(version.created_at),
+  }
 }
 
 export async function saveContentDraft(input: {
@@ -46,18 +62,26 @@ export async function saveContentDraft(input: {
   data: FormValues
   expectedVersionId: string | null
   path: string
+  /** The record as the editor last saw it; the fallback if the read-back fails. */
+  record: ContentRecord
 }): Promise<ActionResult<ContentRecord>> {
   await requireSessionUser()
 
+  let version: ContentVersion
   try {
-    await saveDraft(input.collection, input.id, input.data, input.expectedVersionId)
-    const detail = await readContent(input.collection, input.id)
-
-    revalidateContent(input.collection, input.path)
-
-    return { ok: true, data: toRecord(detail) }
+    version = await saveDraft(input.collection, input.id, input.data, input.expectedVersionId)
   } catch (error) {
     return failure(error)
+  }
+
+  revalidateContent(input.collection, input.path)
+
+  // The draft is committed. A read-back failure must not be reported as a failed
+  // save, or the retry uses the stale version id and duplicates the draft.
+  try {
+    return { ok: true, data: toRecord(await readContent(input.collection, input.id)) }
+  } catch {
+    return { ok: true, data: recordFromVersion(input.record, version) }
   }
 }
 
@@ -228,7 +252,31 @@ export async function rollbackContentRecord(input: {
   await requireRole("admin")
 
   try {
-    const detail = await rollbackContent(input.collection, input.id, input.versionId)
+    let detail = await rollbackContent(input.collection, input.id, input.versionId)
+
+    // The backend republishes the chosen version live but leaves the newer draft
+    // in place, and the editor reads the draft first — so without this the screen
+    // would keep showing the newer content. Copy the restored version onto the
+    // draft so what was restored is what the screen shows.
+    if (detail.published && detail.draft?.id !== detail.published.id) {
+      try {
+        const version = await saveDraft(
+          input.collection,
+          input.id,
+          detail.published.data as FormValues,
+          detail.draft_version_id ?? null,
+        )
+
+        try {
+          detail = await readContent(input.collection, input.id)
+        } catch {
+          // The draft is committed; a failed read-back must not fail the restore.
+          detail = { ...detail, draft_version_id: version.id, draft: version }
+        }
+      } catch {
+        // The rollback itself is live; a failed draft copy is not fatal.
+      }
+    }
 
     revalidateContent(input.collection, input.path)
 

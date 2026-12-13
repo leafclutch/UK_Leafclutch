@@ -22,6 +22,7 @@ function props(overrides: Partial<React.ComponentProps<typeof VersionList>> = {}
     loading: false,
     error: null,
     publishedVersionId: "v3",
+    draftVersionId: "v2",
     canRestore: true,
     pending: false,
     onRestore: vi.fn(),
@@ -68,6 +69,18 @@ describe("VersionList", () => {
     )
 
     expect(screen.getByText(/Unknown/)).toBeInTheDocument()
+  })
+
+  it("marks the current draft as the working copy", () => {
+    render(<VersionList {...props()} />)
+
+    expect(screen.getByText("Working copy")).toBeInTheDocument()
+  })
+
+  it("does not mark the live version as a working copy", () => {
+    render(<VersionList {...props({ draftVersionId: "v3" })} />)
+
+    expect(screen.queryByText("Working copy")).not.toBeInTheDocument()
   })
 
   it("only offers restore for versions older than the live one", async () => {

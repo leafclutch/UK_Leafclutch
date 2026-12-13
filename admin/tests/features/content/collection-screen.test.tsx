@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -257,5 +257,32 @@ describe("a collection with a record", () => {
     await userEvent.type(screen.getByLabelText("Question"), "!")
 
     expect(screen.getAllByText("Unsaved changes").length).toBeGreaterThan(0)
+  })
+
+  it("saves every dirty record when the unsaved-changes dialog saves", async () => {
+    renderScreen({
+      records: [record({ id: "r1" }), record({ id: "r2", slug: "how-much" })],
+      values: { r1: { question: "One" }, r2: { question: "Two" } },
+    })
+
+    // Edit the first FAQ, switch to the second, and edit that one too.
+    await userEvent.type(screen.getByLabelText("Question"), "?")
+    await userEvent.click(screen.getAllByRole("button", { name: /^Two/ })[0])
+    await userEvent.type(screen.getByLabelText("Question"), "!")
+
+    // Leave through an in-app link: the guard offers to save before leaving.
+    const link = document.createElement("a")
+    link.href = "/projects"
+    document.body.append(link)
+    await userEvent.click(link)
+
+    const dialog = await screen.findByRole("dialog", { name: "Unsaved changes" })
+    await userEvent.click(within(dialog).getByRole("button", { name: /Save changes/ }))
+
+    await waitFor(() => expect(actions.saveContentDraft).toHaveBeenCalledTimes(2))
+    expect(actions.saveContentDraft).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }))
+    expect(actions.saveContentDraft).toHaveBeenCalledWith(expect.objectContaining({ id: "r2" }))
+
+    link.remove()
   })
 })

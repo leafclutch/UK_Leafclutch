@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { authedRequest, listAllPages } from "@/lib/api/server"
 import {
   contentValues,
+  createContent,
   loadCollection,
   loadSections,
   loadSingleton,
@@ -17,6 +18,12 @@ vi.mock("@/lib/api/server", () => ({
   authedRequest: vi.fn(),
   listAllPages: vi.fn(),
 }))
+
+const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+const S1 = "11111111-1111-4111-8111-111111111111"
+const S2 = "22222222-2222-4222-8222-222222222222"
+const P1 = "33333333-3333-4333-8333-333333333333"
 
 function detail(overrides: Partial<ContentItemDetail> = {}): ContentItemDetail {
   return {
@@ -95,29 +102,29 @@ describe("contentValues", () => {
 
 describe("loadCollection", () => {
   it("reads a detail for every summary and hydrates the values by id", async () => {
-    vi.mocked(listAllPages).mockResolvedValue([{ id: "a" }, { id: "b" }] as never)
+    vi.mocked(listAllPages).mockResolvedValue([{ id: A }, { id: B }] as never)
     vi.mocked(authedRequest).mockImplementation(async (path: string) =>
-      path.endsWith("/a")
-        ? detail({ id: "a", draft: { data: { title: "A" } } as never })
-        : detail({ id: "b", published: { data: { title: "B" } } as never }),
+      path.endsWith(`/${A}`)
+        ? detail({ id: A, draft: { data: { title: "A" } } as never })
+        : detail({ id: B, published: { data: { title: "B" } } as never }),
     )
 
     const loaded = await loadCollection("projects")
 
-    expect(loaded.records.map((record) => record.id)).toEqual(["a", "b"])
-    expect(loaded.values).toEqual({ a: { title: "A" }, b: { title: "B" } })
+    expect(loaded.records.map((record) => record.id)).toEqual([A, B])
+    expect(loaded.values).toEqual({ [A]: { title: "A" }, [B]: { title: "B" } })
   })
 })
 
 describe("loadSingleton", () => {
   it("returns the one record with its values", async () => {
-    vi.mocked(listAllPages).mockResolvedValue([{ id: "s1" }] as never)
+    vi.mocked(listAllPages).mockResolvedValue([{ id: S1 }] as never)
     vi.mocked(authedRequest).mockResolvedValue(
-      detail({ id: "s1", draft: { data: { suspended: false } } as never }),
+      detail({ id: S1, draft: { data: { suspended: false } } as never }),
     )
 
     await expect(loadSingleton("site-settings")).resolves.toMatchObject({
-      record: { id: "s1" },
+      record: { id: S1 },
       values: { suspended: false },
     })
   })
@@ -135,10 +142,10 @@ describe("loadSingleton", () => {
 
 describe("loadSections", () => {
   it("keys each section by the editor's route key and looks it up by the wire key", async () => {
-    vi.mocked(listAllPages).mockResolvedValue([{ id: "s1" }, { id: "s2" }] as never)
+    vi.mocked(listAllPages).mockResolvedValue([{ id: S1 }, { id: S2 }] as never)
     vi.mocked(authedRequest).mockImplementation(async (path: string) => {
-      const id = path.endsWith("/s1") ? "s1" : "s2"
-      const wireKey = id === "s1" ? "proof_figures" : "hero"
+      const id = path.endsWith(`/${S1}`) ? S1 : S2
+      const wireKey = id === S1 ? "proof_figures" : "hero"
 
       return detail({
         id,
@@ -160,12 +167,12 @@ describe("loadSections", () => {
   })
 
   it("omits a section the editor does not know", async () => {
-    vi.mocked(listAllPages).mockResolvedValue([{ id: "s1" }, { id: "s2" }] as never)
+    vi.mocked(listAllPages).mockResolvedValue([{ id: S1 }, { id: S2 }] as never)
     vi.mocked(authedRequest)
       .mockResolvedValueOnce(
-        detail({ id: "s1", draft: { data: { payload: { section_key: "mystery" } } } as never }),
+        detail({ id: S1, draft: { data: { payload: { section_key: "mystery" } } } as never }),
       )
-      .mockResolvedValueOnce(detail({ id: "s2", draft: { data: { payload: {} } } as never }))
+      .mockResolvedValueOnce(detail({ id: S2, draft: { data: { payload: {} } } as never }))
 
     await expect(loadSections()).resolves.toEqual({})
   })
@@ -177,16 +184,91 @@ describe("saveDraft", () => {
 
     await saveDraft(
       "projects",
-      "p1",
+      P1,
       { title: "Leaf", summary: "   ", seo: { description: "" } },
       "v1",
     )
 
-    expect(authedRequest).toHaveBeenCalledWith("/admin/content/projects/p1/draft", {
+    expect(authedRequest).toHaveBeenCalledWith(`/admin/content/projects/${P1}/draft`, {
       method: "PUT",
       body: {
         data: { title: "Leaf", summary: null, seo: { description: null } },
         expected_version_id: "v1",
+      },
+    })
+  })
+
+  it("nulls empty strings inside array and nested payloads too", async () => {
+    vi.mocked(authedRequest).mockResolvedValue({} as never)
+
+    await saveDraft("projects", P1, { tags: ["Leaf", "  "], seo: { description: "" } }, null)
+
+    expect(authedRequest).toHaveBeenCalledWith(`/admin/content/projects/${P1}/draft`, {
+      method: "PUT",
+      body: {
+        data: { tags: ["Leaf", null], seo: { description: null } },
+        expected_version_id: null,
+      },
+    })
+  })
+})
+
+describe("project media order", () => {
+  it("derives sort_order from the row order so (role, sort_order) stays unique", async () => {
+    vi.mocked(authedRequest).mockResolvedValue({} as never)
+
+    await saveDraft(
+      "projects",
+      P1,
+      {
+        media: [
+          { media_id: A, role: "screenshot" },
+          { media_id: B, role: "screenshot" },
+        ],
+      },
+      null,
+    )
+
+    expect(authedRequest).toHaveBeenCalledWith(`/admin/content/projects/${P1}/draft`, {
+      method: "PUT",
+      body: {
+        data: {
+          media: [
+            { media_id: A, role: "screenshot", sort_order: 0 },
+            { media_id: B, role: "screenshot", sort_order: 1 },
+          ],
+        },
+        expected_version_id: null,
+      },
+    })
+  })
+
+  it("leaves a non-project collection's rows untouched", async () => {
+    vi.mocked(authedRequest).mockResolvedValue({} as never)
+
+    await saveDraft("services", P1, { media: [{ media_id: A }] }, null)
+
+    expect(authedRequest).toHaveBeenCalledWith(`/admin/content/services/${P1}/draft`, {
+      method: "PUT",
+      body: { data: { media: [{ media_id: A }] }, expected_version_id: null },
+    })
+  })
+
+  it("applies the same order when creating a project", async () => {
+    vi.mocked(authedRequest).mockResolvedValue({} as never)
+
+    await createContent(
+      "projects",
+      { collection: "projects", media: [{ media_id: A, role: "cover" }] },
+      "leaf-refit",
+    )
+
+    expect(authedRequest).toHaveBeenCalledWith(`/admin/content/projects`, {
+      method: "POST",
+      body: {
+        data: { collection: "projects", media: [{ media_id: A, role: "cover", sort_order: 0 }] },
+        slug: "leaf-refit",
+        kind: null,
       },
     })
   })

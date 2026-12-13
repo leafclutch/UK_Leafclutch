@@ -110,6 +110,7 @@ export function ManageCategories({
           data: draft.values,
           expectedVersionId: draft.record.draft_version_id,
           path: "/services",
+          record: draft.record,
         }),
         { pending: "Saving category…", success: "Category saved" },
       )

@@ -10,9 +10,9 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
-  type Modifier,
 } from "@dnd-kit/core"
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import { clampToVerticalList } from "@/features/content/vertical-list-modifier"
 import {
   arrayMove,
   SortableContext,
@@ -146,23 +146,6 @@ const SHEET_FIELDS = SHEET_GROUP?.fields ?? []
 
 function without<T>(record: Record<string, T>, id: string): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([key]) => key !== id))
-}
-
-/**
- * Keep the lifted card inside the list while dragging.
- * We clamp Y to the list bounds (accounting for the drag overlay offset)
- * so the dragged card never visually overlaps neighbours outside the viewport.
- */
-function clampToVerticalList(getList: () => HTMLElement | null): Modifier {
-  return ({ transform, draggingNodeRect }) => {
-    const list = getList()?.getBoundingClientRect()
-    if (!draggingNodeRect || !list) return { ...transform, x: 0 }
-
-    const minY = list.top - draggingNodeRect.top
-    const maxY = list.bottom - draggingNodeRect.bottom
-
-    return { ...transform, x: 0, y: Math.min(Math.max(transform.y, minY), maxY) }
-  }
 }
 
 function FaqRow({
@@ -381,12 +364,10 @@ export function FaqsScreen({ faqs }: { faqs: LoadedCollection }) {
 
     setBusy("create")
 
-    const id = crypto.randomUUID()
     const result = await trackResult(
       createContentRecord({
         collection: "faqs",
         data: { collection: "faqs", question: "Untitled FAQ", answer: "Not set" },
-        slug: `untitled-${id.slice(0, 8)}`,
         path: "/faqs",
       }),
       { pending: "Creating FAQ…", success: "FAQ created" },
@@ -416,6 +397,7 @@ export function FaqsScreen({ faqs }: { faqs: LoadedCollection }) {
         data: draft,
         expectedVersionId: selected.draft_version_id,
         path: "/faqs",
+        record: selected,
       }),
       { pending: "Saving FAQ…", success: "FAQ saved" },
     )
@@ -1100,6 +1082,7 @@ export function FaqsScreen({ faqs }: { faqs: LoadedCollection }) {
               loading={versionsLoading}
               error={versionsError}
               publishedVersionId={historyFor?.published_version_id ?? null}
+              draftVersionId={historyFor?.draft_version_id ?? null}
               canRestore={isAdmin}
               pending={pending}
               onRestore={restore}

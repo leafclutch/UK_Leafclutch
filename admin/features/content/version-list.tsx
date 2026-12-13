@@ -15,6 +15,7 @@ export function VersionList({
   loading,
   error,
   publishedVersionId,
+  draftVersionId,
   canRestore,
   pending,
   onRestore,
@@ -25,6 +26,7 @@ export function VersionList({
   loading: boolean
   error: string | null
   publishedVersionId: string | null
+  draftVersionId: string | null
   canRestore: boolean
   pending: boolean
   onRestore: (versionId: string) => void
@@ -81,6 +83,9 @@ export function VersionList({
         <AnimatePresence initial={false}>
           {versions.map((version) => {
             const isLive = version.id === publishedVersionId
+            // The version the editor is editing — after a restore this is the
+            // newer copy made from the restored version.
+            const isDraft = !isLive && version.id === draftVersionId
             // The API only rolls back to a version older than the live one, and
             // only once the record has been published at all.
             const canRestoreThis =
@@ -114,6 +119,11 @@ export function VersionList({
                     {isLive ? (
                       <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                         Live
+                      </span>
+                    ) : null}
+                    {isDraft ? (
+                      <span className="rounded-full bg-violet/10 px-2 py-0.5 text-xs font-medium text-violet">
+                        Working copy
                       </span>
                     ) : null}
                   </div>

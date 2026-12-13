@@ -13,9 +13,9 @@ import {
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
-  type Modifier,
 } from "@dnd-kit/core"
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import { clampToVerticalList } from "@/features/content/vertical-list-modifier"
 import {
   SortableContext,
   arrayMove,
@@ -172,19 +172,6 @@ const FIXED_COLLECTIONS = new Set<Collection>(["page-sections", "legal-pages", "
 
 /** Rows shown per page in the collection list. */
 const PAGE_SIZE = 20
-
-/** Keep the dragged row inside its list card, moving straight up or down. */
-function clampToVerticalList(getList: () => HTMLElement | null): Modifier {
-  return ({ transform, draggingNodeRect }) => {
-    const list = getList()?.getBoundingClientRect()
-    if (!draggingNodeRect || !list) return { ...transform, x: 0 }
-
-    const minY = list.top - draggingNodeRect.top
-    const maxY = list.bottom - draggingNodeRect.bottom
-
-    return { ...transform, x: 0, y: Math.min(Math.max(transform.y, minY), maxY) }
-  }
-}
 
 function RecordRow({
   id,
@@ -471,6 +458,7 @@ export function CollectionScreen({
         data: values,
         expectedVersionId: record.draft_version_id,
         path: view.path,
+        record,
       }),
       { pending: `Saving ${noun} draft…`, success: `${noun} draft saved` },
     )
@@ -501,6 +489,77 @@ export function CollectionScreen({
     const saved = await persistDraft()
     setBusy(null)
     return saved !== null
+  }
+
+  /**
+   * Persist every dirty record across all views, for the unsaved-changes guard:
+   * its Save must not write only the open record and lose the others' edits.
+   */
+  async function saveAllDirty(): Promise<boolean> {
+    if (pending) return false
+
+    const jobs: {
+      viewId: string
+      view: CollectionViewConfig
+      record: ContentRecord
+      values: FormValues
+    }[] = []
+
+    for (const view of views) {
+      const entry = viewState[view.id]
+      for (const item of entry.records) {
+        if (isSameValues(entry.values[item.id], entry.saved[item.id])) continue
+        jobs.push({ viewId: view.id, view, record: item, values: entry.values[item.id] })
+      }
+    }
+
+    if (jobs.length === 0) return true
+
+    setBusy("save")
+    setError(null)
+
+    const results = await Promise.all(
+      jobs.map((job) =>
+        saveContentDraft({
+          collection: job.view.collection,
+          id: job.record.id,
+          data: job.values,
+          expectedVersionId: job.record.draft_version_id,
+          path: job.view.path,
+          record: job.record,
+        }),
+      ),
+    )
+
+    const failed = results.find((result) => !result.ok)
+    if (failed && !failed.ok) {
+      setError(failed.message)
+      setBusy(null)
+      return false
+    }
+
+    setViewState((state) => {
+      const next = { ...state }
+
+      jobs.forEach((job, index) => {
+        const result = results[index]
+        if (!result.ok) return
+
+        const entry = next[job.viewId]
+        next[job.viewId] = {
+          ...entry,
+          records: entry.records.map((item) => (item.id === job.record.id ? result.data : item)),
+          saved: { ...entry.saved, [job.record.id]: cloneValues(job.values) },
+        }
+      })
+
+      return next
+    })
+
+    if (jobs.some((job) => PICKER_COLLECTIONS.has(job.view.collection))) invalidatePickers()
+    inReviewEdit.reset()
+    setBusy(null)
+    return true
   }
 
   function replaceRecord(next: ContentRecord) {
@@ -852,7 +911,9 @@ export function CollectionScreen({
     setActiveIds((state) => ({ ...state, [viewId]: created.record.id }))
     setQuery("")
     setFilterValue("all")
-    setPage(Math.floor(visibleRecords.length / PAGE_SIZE))
+    // The record is appended and the filters are cleared, so page by the full
+    // count, not the (possibly filtered) visible list.
+    setPage(Math.floor(current.records.length / PAGE_SIZE))
   }
 
   function selectView(next: string) {
@@ -1463,6 +1524,7 @@ export function CollectionScreen({
                 loading={historyLoading}
                 error={versionsError}
                 publishedVersionId={record.published_version_id}
+                draftVersionId={record.draft_version_id}
                 canRestore={isAdmin}
                 pending={pending}
                 onRestore={restore}
@@ -1569,7 +1631,7 @@ export function CollectionScreen({
         onContinue={inReviewEdit.continueEditing}
       />
 
-      <UnsavedChangesGuard dirty={hasDirty} onSave={save} />
+      <UnsavedChangesGuard dirty={hasDirty} onSave={saveAllDirty} />
 
       {showList ? (
         <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
@@ -1588,6 +1650,7 @@ export function CollectionScreen({
                 loading={historyLoading}
                 error={versionsError}
                 publishedVersionId={record.published_version_id}
+                draftVersionId={record.draft_version_id}
                 canRestore={isAdmin}
                 pending={pending}
                 onRestore={restore}

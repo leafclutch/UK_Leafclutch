@@ -8,8 +8,9 @@ import { contentState } from "@/lib/content-state"
 import { asFormValues, isFormValues } from "@/lib/forms"
 import { formatUpdated } from "@/lib/time"
 import { SECTION_KEYS, type SectionKey } from "@/lib/types/content"
-import type { FormValues } from "@/lib/types/forms"
+import type { FormValue, FormValues } from "@/lib/types/forms"
 import { ApiError } from "./errors"
+import { assertId } from "./id"
 import { authedRequest, listAllPages } from "./server"
 import type {
   Collection,
@@ -20,6 +21,13 @@ import type {
 } from "./types"
 
 const CONTENT_PATH = "/admin/content"
+
+/** A collection record path, with the id validated before interpolation. */
+function contentPath(collection: Collection, id: string): string {
+  assertId(id)
+
+  return `${CONTENT_PATH}/${collection}/${id}`
+}
 
 export type LoadedCollection = {
   records: ContentRecord[]
@@ -46,7 +54,7 @@ export async function listContent(collection: Collection): Promise<ContentItemSu
 }
 
 export async function readContent(collection: Collection, id: string): Promise<ContentItemDetail> {
-  return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}/${id}`)
+  return authedRequest<ContentItemDetail>(contentPath(collection, id))
 }
 
 /** The editable payload, preferring the draft and falling back to published. */
@@ -170,21 +178,43 @@ export async function saveDraft(
   data: FormValues,
   expectedVersionId: string | null,
 ): Promise<ContentVersion> {
-  return authedRequest<ContentVersion>(`${CONTENT_PATH}/${collection}/${id}/draft`, {
+  return authedRequest<ContentVersion>(`${contentPath(collection, id)}/draft`, {
     method: "PUT",
-    body: { data: contentPayload(data), expected_version_id: expectedVersionId },
+    body: {
+      data: contentPayload(withProjectMediaOrder(collection, data)),
+      expected_version_id: expectedVersionId,
+    },
   })
+}
+
+/** Turn any value into its payload form: unset strings become `null`, recursively. */
+function toPayload(value: FormValue): FormValue {
+  if (typeof value === "string") return value.trim() === "" ? null : value
+  if (Array.isArray(value)) return value.map(toPayload)
+  if (isFormValues(value)) return contentPayload(value)
+
+  return value
 }
 
 /** The contract stores an unset optional string as `null`; `""` fails `NonEmptyStr`. */
 function contentPayload(data: FormValues): FormValues {
-  return Object.fromEntries(
-    Object.entries(data).map(([key, value]) => {
-      if (typeof value === "string" && value.trim() === "") return [key, null]
-      if (isFormValues(value)) return [key, contentPayload(value)]
-      return [key, value]
-    }),
-  )
+  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, toPayload(value)]))
+}
+
+/**
+ * Project media rows carry only `media_id` and `role` in the field registry. The
+ * backend orders media by `sort_order` and requires `(role, sort_order)` unique,
+ * so derive it from the row order: adds, edits and reorders then persist.
+ */
+function withProjectMediaOrder(collection: Collection, data: FormValues): FormValues {
+  if (collection !== "projects" || !Array.isArray(data.media)) return data
+
+  return {
+    ...data,
+    media: data.media.map((row, index) =>
+      isFormValues(row) ? { ...row, sort_order: index } : row,
+    ),
+  }
 }
 
 export async function createContent(
@@ -195,12 +225,16 @@ export async function createContent(
 ): Promise<ContentItemDetail> {
   return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}`, {
     method: "POST",
-    body: { data: contentPayload(data), slug: slug ?? null, kind: kind ?? null },
+    body: {
+      data: contentPayload(withProjectMediaOrder(collection, data)),
+      slug: slug ?? null,
+      kind: kind ?? null,
+    },
   })
 }
 
 export async function deleteContent(collection: Collection, id: string): Promise<void> {
-  await authedRequest<void>(`${CONTENT_PATH}/${collection}/${id}`, { method: "DELETE" })
+  await authedRequest<void>(contentPath(collection, id), { method: "DELETE" })
 }
 
 /** Publish the collection order; positions follow the given id order. */
@@ -215,7 +249,7 @@ export async function publishContent(
   collection: Collection,
   id: string,
 ): Promise<ContentItemDetail> {
-  return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}/${id}/publish`, {
+  return authedRequest<ContentItemDetail>(`${contentPath(collection, id)}/publish`, {
     method: "POST",
     body: {},
   })
@@ -225,7 +259,7 @@ export async function submitForReview(
   collection: Collection,
   id: string,
 ): Promise<ContentItemDetail> {
-  return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}/${id}/submit`, {
+  return authedRequest<ContentItemDetail>(`${contentPath(collection, id)}/submit`, {
     method: "POST",
   })
 }
@@ -234,7 +268,7 @@ export async function unpublishContent(
   collection: Collection,
   id: string,
 ): Promise<ContentItemDetail> {
-  return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}/${id}/unpublish`, {
+  return authedRequest<ContentItemDetail>(`${contentPath(collection, id)}/unpublish`, {
     method: "POST",
   })
 }
@@ -244,13 +278,15 @@ export async function rollbackContent(
   id: string,
   versionId: string,
 ): Promise<ContentItemDetail> {
-  return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}/${id}/rollback`, {
+  return authedRequest<ContentItemDetail>(`${contentPath(collection, id)}/rollback`, {
     method: "POST",
     body: { version_id: versionId },
   })
 }
 
 export async function approveLegalPage(id: string, versionId: string): Promise<ContentItemDetail> {
+  assertId(id)
+
   return authedRequest<ContentItemDetail>(`/admin/legal-pages/${id}/approve`, {
     method: "POST",
     body: { version_id: versionId },
@@ -261,7 +297,7 @@ export async function listVersions(
   collection: Collection,
   id: string,
 ): Promise<ContentVersionSummary[]> {
-  return listAllPages<ContentVersionSummary>(`${CONTENT_PATH}/${collection}/${id}/versions`)
+  return listAllPages<ContentVersionSummary>(`${contentPath(collection, id)}/versions`)
 }
 
 export async function readVersion(
@@ -269,5 +305,7 @@ export async function readVersion(
   id: string,
   versionId: string,
 ): Promise<ContentVersion> {
-  return authedRequest<ContentVersion>(`${CONTENT_PATH}/${collection}/${id}/versions/${versionId}`)
+  assertId(versionId)
+
+  return authedRequest<ContentVersion>(`${contentPath(collection, id)}/versions/${versionId}`)
 }
