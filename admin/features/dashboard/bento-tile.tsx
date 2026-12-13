@@ -70,7 +70,7 @@ export function BentoTile({
   )
 }
 
-export type MetricVariant = "light" | "dark" | "green"
+type MetricVariant = "light" | "dark" | "green"
 
 const SURFACES: Record<MetricVariant, string> = {
   light: "bg-card ring-border/50",
@@ -116,7 +116,7 @@ export function MetricTile({
       href={href}
       aria-label={`${label}: ${value}. ${note}`}
       className={cn(
-        "group relative isolate flex min-h-[150px] flex-col justify-center gap-3 overflow-hidden rounded-2xl p-5 shadow-card ring-1 transition-[box-shadow,transform] duration-300 outline-none ring-inset hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/40",
+        "group relative isolate flex min-h-[150px] flex-col justify-center gap-3 overflow-hidden rounded-2xl p-5 shadow-card ring-1 transition-[box-shadow,transform] duration-200 outline-none ring-inset hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/40",
         SURFACES[variant],
         rich
           ? "surface-noise hover:shadow-[0_30px_56px_-28px_rgb(2_14_63/0.6)]"
@@ -127,7 +127,7 @@ export function MetricTile({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-0 transition-opacity duration-300 group-hover:opacity-90",
+          "pointer-events-none absolute inset-0 transition-opacity duration-200 group-hover:opacity-90",
           glow,
         )}
       />

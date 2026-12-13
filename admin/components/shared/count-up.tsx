@@ -14,8 +14,8 @@ export function CountUp({ value, className }: { value: number; className?: strin
     if (reduceMotion) return
 
     const controls = animate(current.current, value, {
-      duration: 1.1,
-      delay: 0.25,
+      duration: 0.22,
+      delay: 0,
       ease: [0.22, 1, 0.36, 1],
       onUpdate: (next) => {
         current.current = next

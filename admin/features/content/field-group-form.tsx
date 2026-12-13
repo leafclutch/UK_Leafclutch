@@ -124,7 +124,7 @@ export function FieldGroupForm({
                     className={cn(
                       // Base: everything transitions, so saving (dirty → clean)
                       // fades out instead of snapping.
-                      "relative rounded-lg transition-[background-color,box-shadow,padding] duration-300 ease-out",
+                      "relative rounded-lg transition-[background-color,box-shadow,padding] duration-200 ease-out",
                       // Diff tints (version view).
                       (visualState === "added" || visualState === "changed") &&
                         "bg-success/5 p-3 ring-1 ring-success/25",
@@ -134,7 +134,7 @@ export function FieldGroupForm({
                       visualState === "dirty" && "bg-warning/[0.06] py-2 pr-3 pl-4",
                       // Rail is always present but scaled to 0 when not dirty,
                       // so it animates in *and* out.
-                      "before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:origin-top before:rounded-full before:bg-warning before:transition-[transform,opacity] before:duration-300 before:ease-out",
+                      "before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:origin-top before:rounded-full before:bg-warning before:transition-[transform,opacity] before:duration-200 before:ease-out",
                       visualState === "dirty"
                         ? "before:scale-y-100 before:opacity-100"
                         : "before:scale-y-0 before:opacity-0",
@@ -159,7 +159,7 @@ export function FieldGroupForm({
                     />
 
                     {visualState === "dirty" ? (
-                      <p className="mt-1.5 animate-in text-[11px] font-medium tracking-wider text-warning uppercase duration-300 fade-in-0 slide-in-from-top-1">
+                      <p className="mt-1.5 animate-in text-[11px] font-medium tracking-wider text-warning uppercase duration-200 fade-in-0 slide-in-from-top-1">
                         Unsaved
                       </p>
                     ) : null}

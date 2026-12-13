@@ -43,7 +43,7 @@ export function AnimatedList<T>({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -4 }}
             transition={{
-              duration: shouldReduceMotion ? 0.12 : 0.2,
+              duration: shouldReduceMotion ? 0.1 : 0.16,
               ease: shouldReduceMotion ? "easeOut" : [0.16, 1, 0.3, 1],
             }}
             className={cn(

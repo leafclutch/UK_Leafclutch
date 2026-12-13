@@ -79,7 +79,7 @@ export function ReviewQueue({ items }: { items: ReviewItem[] }) {
                     layoutId="review-filter-pill"
                     className="primary-depth absolute inset-0 rounded-full shadow-button"
                     transition={
-                      reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.45 }
+                      reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.22 }
                     }
                   />
                 ) : null}
@@ -138,7 +138,7 @@ export function ReviewQueue({ items }: { items: ReviewItem[] }) {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -4 }}
                       transition={{
-                        duration: shouldReduceMotion ? 0.12 : 0.2,
+                        duration: shouldReduceMotion ? 0.1 : 0.16,
                         ease: shouldReduceMotion ? "easeOut" : [0.16, 1, 0.3, 1],
                       }}
                       className="border-b border-border/50 transition-colors hover:bg-muted/40"

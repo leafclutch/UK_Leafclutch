@@ -412,7 +412,7 @@ export function AuditScreen({
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
                       transition={{
-                        duration: reduceMotion ? 0.12 : 0.2,
+                        duration: reduceMotion ? 0.1 : 0.16,
                         ease: reduceMotion ? "easeOut" : [0.16, 1, 0.3, 1],
                       }}
                       className="cursor-pointer border-b border-border/70 transition-colors hover:bg-muted/40"

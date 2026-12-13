@@ -101,7 +101,7 @@ export function VersionList({
                 animate={{ opacity: 1, x: 0 }}
                 exit={shouldReduce ? undefined : { opacity: 0, x: -4 }}
                 transition={{
-                  duration: shouldReduce ? 0 : 0.18,
+                  duration: shouldReduce ? 0 : 0.16,
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 className="relative flex items-start gap-3 rounded-lg py-2.5 pr-2 pl-8 transition-colors hover:bg-muted/50"

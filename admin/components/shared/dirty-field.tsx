@@ -21,16 +21,16 @@ export function DirtyField({
   return (
     <div
       className={cn(
-        "relative rounded-lg transition-[background-color,box-shadow,padding] duration-300 ease-out",
+        "relative rounded-lg transition-[background-color,box-shadow,padding] duration-200 ease-out",
         dirty && "bg-warning/[0.06] py-2 pr-3 pl-4",
-        "before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:origin-top before:rounded-full before:bg-warning before:transition-[transform,opacity] before:duration-300 before:ease-out",
+        "before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:origin-top before:rounded-full before:bg-warning before:transition-[transform,opacity] before:duration-200 before:ease-out",
         dirty ? "before:scale-y-100 before:opacity-100" : "before:scale-y-0 before:opacity-0",
         className,
       )}
     >
       {children}
       {dirty ? (
-        <p className="mt-1.5 animate-in text-[11px] font-medium tracking-wider text-warning uppercase duration-300 fade-in-0 slide-in-from-top-1">
+        <p className="mt-1.5 animate-in text-[11px] font-medium tracking-wider text-warning uppercase duration-200 fade-in-0 slide-in-from-top-1">
           Unsaved
         </p>
       ) : null}

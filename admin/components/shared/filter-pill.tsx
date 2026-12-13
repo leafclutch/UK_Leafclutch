@@ -38,7 +38,9 @@ export function FilterPill({
           layoutId={layoutId}
           className="primary-depth absolute inset-0 rounded-full shadow-button"
           transition={
-            reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 240, damping: 30 }
+            reduceMotion
+              ? { duration: 0 }
+              : { type: "spring", stiffness: 280, damping: 32, duration: 0.22 }
           }
         />
       ) : null}

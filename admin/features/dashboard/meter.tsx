@@ -57,7 +57,7 @@ export function Meter({
       >
         <div
           className={cn(
-            "h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none",
+            "h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none",
             meterFill[tone],
           )}
           style={{ width: `${percent}%` }}
