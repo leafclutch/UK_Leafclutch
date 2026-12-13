@@ -32,7 +32,7 @@ vi.mock("@/hooks/use-action-toast", () => ({
 }))
 
 import { UsersScreen } from "@/features/auth/users-screen"
-import type { AdminInvite, AdminUser } from "@/lib/api/types"
+import type { AdminInviteWithStatus, AdminUser } from "@/lib/api/types"
 
 function user(overrides: Partial<AdminUser> = {}): AdminUser {
   return {
@@ -47,7 +47,7 @@ function user(overrides: Partial<AdminUser> = {}): AdminUser {
   } as AdminUser
 }
 
-function invite(overrides: Partial<AdminInvite> = {}): AdminInvite {
+function invite(overrides: Partial<AdminInviteWithStatus> = {}): AdminInviteWithStatus {
   return {
     id: "i1",
     name: "Prince Shrestha",
@@ -56,11 +56,12 @@ function invite(overrides: Partial<AdminInvite> = {}): AdminInvite {
     expires_at: "2026-12-10T00:00:00Z",
     created_at: "2026-12-03T00:00:00Z",
     invited_by: null,
+    status: "pending",
     ...overrides,
-  } as AdminInvite
+  } as AdminInviteWithStatus
 }
 
-function renders(users: AdminUser[] = [user()], invites: AdminInvite[] = []) {
+function renders(users: AdminUser[] = [user()], invites: AdminInviteWithStatus[] = []) {
   return render(<UsersScreen users={users} invites={invites} />)
 }
 
@@ -133,6 +134,39 @@ describe("the staff view", () => {
       }),
     )
   })
+
+  it("keeps a fresh role when saving an unrelated change", async () => {
+    actions.loadUser.mockResolvedValue({
+      ok: true,
+      data: user({ id: "u2", name: "Prince Shrestha", role: "Admin" }),
+    })
+    actions.saveUser.mockResolvedValue({
+      ok: true,
+      data: user({
+        id: "u2",
+        name: "Prince Shrestha",
+        role: "Admin",
+        disabled_at: "2026-12-11T10:00:00Z",
+      }),
+    })
+    renders([user({ id: "u2", name: "Prince Shrestha", role: "Editor" })])
+
+    // Open the row: the list says Editor, but the fresh profile says Admin.
+    await userEvent.click(screen.getByRole("button", { name: "Open" }))
+    await waitFor(() => expect(screen.queryAllByText("Admin").length).toBeGreaterThan(0))
+
+    // Change the unrelated toggle so the form is dirty, then save.
+    await userEvent.click(await screen.findByRole("switch"))
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() =>
+      expect(actions.saveUser).toHaveBeenCalledWith({
+        id: "u2",
+        patch: { role: "Admin", disabled: true },
+        path: "/users",
+      }),
+    )
+  })
 })
 
 describe("the invites view", () => {
@@ -146,12 +180,31 @@ describe("the invites view", () => {
     expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument()
   })
 
+  it("filters by status and hides actions on a non-pending invite", async () => {
+    renders(
+      [user()],
+      [invite(), invite({ id: "i2", email: "done@leafclutch.co.uk", status: "accepted" })],
+    )
+
+    await userEvent.click(screen.getByRole("tab", { name: /Invites/ }))
+
+    // Pending is the default filter.
+    expect(screen.getByText("prince@leafclutch.co.uk")).toBeInTheDocument()
+    expect(screen.queryByText("done@leafclutch.co.uk")).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /Accepted/ }))
+
+    expect(screen.getByText("done@leafclutch.co.uk")).toBeInTheDocument()
+    const acceptedRow = screen.getByText("done@leafclutch.co.uk").closest("tr") as HTMLElement
+    expect(within(acceptedRow).queryByRole("button", { name: "Resend" })).not.toBeInTheDocument()
+  })
+
   it("explains an empty inbox and offers to invite someone", async () => {
     renders([user()], [])
 
     await userEvent.click(screen.getByRole("tab", { name: /Invites/ }))
 
-    expect(screen.getByText("No pending invites")).toBeInTheDocument()
+    expect(screen.getByText("No invites yet")).toBeInTheDocument()
 
     await userEvent.click(
       within(screen.getByRole("tabpanel")).getByRole("button", { name: /New invite/ }),

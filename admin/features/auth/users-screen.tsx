@@ -17,7 +17,7 @@ import {
 } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Chip } from "@/components/shared/chip"
 import { DataTable } from "@/components/shared/data-table"
 import {
@@ -28,6 +28,7 @@ import {
 } from "@/components/shared/detail-panel"
 import { useSession } from "@/components/providers/session-provider"
 import { EmptyState } from "@/components/shared/empty-state"
+import { FilterPill } from "@/components/shared/filter-pill"
 import { PageHeader } from "@/components/shared/page-header"
 import { PersonAvatar } from "@/components/shared/person-avatar"
 import { RowAction } from "@/components/shared/row-action"
@@ -56,9 +57,10 @@ import {
   revokeInviteAction,
   saveUser,
 } from "@/lib/actions/users"
-import type { AdminInvite, AdminUser } from "@/lib/api/types"
+import type { AdminInvite, AdminInviteWithStatus, AdminUser, InviteStatus } from "@/lib/api/types"
 import { asBoolean, asString, cloneValues, isSameValues } from "@/lib/forms"
 import { formatDate } from "@/lib/time"
+import type { Tone } from "@/lib/tone"
 import type { FormValues } from "@/lib/types/forms"
 
 const VIEWS = [
@@ -67,6 +69,22 @@ const VIEWS = [
 ] as const
 
 type View = (typeof VIEWS)[number]["id"]
+
+const INVITE_STATUSES: readonly InviteStatus[] = ["pending", "accepted", "expired", "revoked"]
+
+const INVITE_STATUS_LABELS: Record<InviteStatus, string> = {
+  pending: "Pending",
+  accepted: "Accepted",
+  expired: "Expired",
+  revoked: "Revoked",
+}
+
+const INVITE_STATUS_TONES: Record<InviteStatus, Tone> = {
+  pending: "warning",
+  accepted: "success",
+  expired: "neutral",
+  revoked: "danger",
+}
 
 function toValues(record: AdminUser): FormValues {
   return { role: record.role, disabled: Boolean(record.disabled_at) }
@@ -77,7 +95,7 @@ export function UsersScreen({
   invites: initialInvites,
 }: {
   users: AdminUser[]
-  invites: AdminInvite[]
+  invites: AdminInviteWithStatus[]
 }) {
   const [view, setView] = useState<View>("staff")
   const [staff, setStaff] = useState<AdminUser[]>(initialUsers)
@@ -88,13 +106,14 @@ export function UsersScreen({
     Object.fromEntries(initialUsers.map((record) => [record.id, toValues(record)])),
   )
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [invites, setInvites] = useState<AdminInvite[]>(initialInvites)
+  const [invites, setInvites] = useState<AdminInviteWithStatus[]>(initialInvites)
   const [inviteDraft, setInviteDraft] = useState<FormValues>({
     name: "",
     email: "",
     role: "Editor",
   })
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteStatus, setInviteStatus] = useState<InviteStatus | "all">("pending")
   const [query, setQuery] = useState("")
   const [pending, setPending] = useState(false)
   const { trackResult } = useActionToast()
@@ -111,6 +130,10 @@ export function UsersScreen({
   const securityUser = securityTarget ?? active
   const values = active ? drafts[active.id] : {}
   const dirty = Boolean(active) && !isSameValues(values, saved[active?.id ?? ""])
+  const dirtyRef = useRef(false)
+  useEffect(() => {
+    dirtyRef.current = dirty
+  }, [dirty])
   const search = query.trim().toLowerCase()
 
   const visibleStaff = staff.filter((record) => {
@@ -118,9 +141,17 @@ export function UsersScreen({
     return search.length === 0 || haystack.includes(search)
   })
   const visibleInvites = invites.filter((record) => {
+    if (inviteStatus !== "all" && record.status !== inviteStatus) return false
     const haystack = `${record.name} ${record.email}`.toLowerCase()
     return search.length === 0 || haystack.includes(search)
   })
+  const inviteCounts: Record<InviteStatus, number> = {
+    pending: 0,
+    accepted: 0,
+    expired: 0,
+    revoked: 0,
+  }
+  for (const invite of invites) inviteCounts[invite.status] += 1
 
   function select(id: string) {
     setActiveId(id)
@@ -139,6 +170,15 @@ export function UsersScreen({
       setStaff((current) =>
         current.map((record) => (record.id === result.data.id ? result.data : record)),
       )
+
+      // The form was seeded from the list snapshot. Refresh it from the fresh
+      // profile unless the editor has unsaved edits, so saving does not write a
+      // stale role back over someone else's change.
+      if (!dirtyRef.current) {
+        const next = toValues(result.data)
+        setDrafts((current) => ({ ...current, [result.data.id]: next }))
+        setSaved((current) => ({ ...current, [result.data.id]: next }))
+      }
     })
 
     return () => {
@@ -299,6 +339,7 @@ export function UsersScreen({
         expires_at: result.data.expires_at,
         created_at: result.data.created_at,
         invited_by: null,
+        status: "pending",
       },
       ...current,
     ])
@@ -531,15 +572,39 @@ export function UsersScreen({
           hidden={view !== "invites"}
           className="mt-6"
         >
+          <div className="mb-4 flex flex-wrap items-center gap-1.5">
+            <FilterPill
+              active={inviteStatus === "all"}
+              layoutId="invite-status"
+              reduceMotion={reduceMotion}
+              onClick={() => setInviteStatus("all")}
+              count={invites.length}
+            >
+              All
+            </FilterPill>
+            {INVITE_STATUSES.map((status) => (
+              <FilterPill
+                key={status}
+                active={inviteStatus === status}
+                layoutId="invite-status"
+                reduceMotion={reduceMotion}
+                onClick={() => setInviteStatus(status)}
+                count={inviteCounts[status]}
+              >
+                {INVITE_STATUS_LABELS[status]}
+              </FilterPill>
+            ))}
+          </div>
+
           {visibleInvites.length === 0 ? (
             <EmptyState
               icon={UserPlus}
               tone="info"
-              title={invites.length === 0 ? "No pending invites" : "No invites match"}
+              title={invites.length === 0 ? "No invites yet" : "No invites match"}
               description={
                 invites.length === 0
                   ? "Invite a colleague and they will receive a link to set a password."
-                  : "Try another name or email."
+                  : "Try another status, name or email."
               }
               action={
                 invites.length === 0 ? (
@@ -553,9 +618,16 @@ export function UsersScreen({
                     New invite
                   </Button>
                 ) : (
-                  <Button type="button" variant="outline" onClick={() => setQuery("")}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setQuery("")
+                      setInviteStatus("all")
+                    }}
+                  >
                     <X aria-hidden="true" className="size-4" />
-                    Clear search
+                    Clear filters
                   </Button>
                 )
               }
@@ -566,6 +638,7 @@ export function UsersScreen({
                 <TableRow>
                   <TableHead className="w-[280px]">Invitee</TableHead>
                   <TableHead className="w-[120px]">Role</TableHead>
+                  <TableHead className="w-[130px]">Status</TableHead>
                   <TableHead className="w-[150px]">Invited</TableHead>
                   <TableHead className="w-[150px]">Expires</TableHead>
                   <TableHead className="w-[180px]" />
@@ -605,6 +678,11 @@ export function UsersScreen({
                           {invite.role}
                         </Chip>
                       </TableCell>
+                      <TableCell>
+                        <Chip tone={INVITE_STATUS_TONES[invite.status]} dot>
+                          {INVITE_STATUS_LABELS[invite.status]}
+                        </Chip>
+                      </TableCell>
                       <TableCell className="text-muted-foreground tabular-nums">
                         {formatDate(invite.created_at)}
                       </TableCell>
@@ -612,28 +690,30 @@ export function UsersScreen({
                         {formatDate(invite.expires_at)}
                       </TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={pending}
-                            onClick={() => setConfirmInvite({ action: "resend", invite })}
-                          >
-                            <Send aria-hidden="true" className="size-4" />
-                            Resend
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={pending}
-                            onClick={() => setConfirmInvite({ action: "revoke", invite })}
-                          >
-                            <UserRoundX aria-hidden="true" className="size-4" />
-                            Revoke
-                          </Button>
-                        </div>
+                        {invite.status === "pending" ? (
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={pending}
+                              onClick={() => setConfirmInvite({ action: "resend", invite })}
+                            >
+                              <Send aria-hidden="true" className="size-4" />
+                              Resend
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={pending}
+                              onClick={() => setConfirmInvite({ action: "revoke", invite })}
+                            >
+                              <UserRoundX aria-hidden="true" className="size-4" />
+                              Revoke
+                            </Button>
+                          </div>
+                        ) : null}
                       </TableCell>
                     </motion.tr>
                   ))}
@@ -703,6 +783,9 @@ export function UsersScreen({
                     </DetailRow>
                     <DetailRow label="Last seen">
                       {formatDate(active.last_seen_at, "Never")}
+                    </DetailRow>
+                    <DetailRow label="Signed in">
+                      {formatDate(active.last_sign_in_at, "Never")}
                     </DetailRow>
                     <DetailRow label="Added">{formatDate(active.created_at)}</DetailRow>
                   </DetailRows>

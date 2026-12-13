@@ -52,6 +52,9 @@ export type AdminUser = ApiSchemas["AdminUser"]
 export type AdminUserList = ApiSchemas["AdminUserList"]
 export type Invite = ApiSchemas["Invite"]
 export type AdminInvite = ApiSchemas["AdminInvite"]
+/** The list endpoint derives a status the response does not carry; the client tags it. */
+export type InviteStatus = "pending" | "accepted" | "expired" | "revoked"
+export type AdminInviteWithStatus = AdminInvite & { status: InviteStatus }
 export type InviteList = ApiSchemas["InviteList"]
 export type InviteCreate = ApiSchemas["InviteCreate"]
 export type UserPatch = ApiSchemas["UserPatch"]

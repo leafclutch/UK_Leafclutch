@@ -1,7 +1,5 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-
 import {
   createInvite,
   patchUser,
@@ -13,6 +11,8 @@ import {
 } from "@/lib/api/users"
 import type { AdminUser, Invite, InviteCreate, UserPatch } from "@/lib/api/types"
 import { requireRole } from "@/lib/auth/server"
+import { USERS_TAG } from "@/lib/cache-tags"
+import { invalidateTag, revalidateAfterWrite } from "./revalidate"
 import { actionFailure, type ActionResult } from "./result"
 
 export async function saveUser(input: {
@@ -25,7 +25,8 @@ export async function saveUser(input: {
   try {
     const user = await patchUser(input.id, input.patch)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(USERS_TAG)
 
     return { ok: true, data: user }
   } catch (error) {
@@ -53,7 +54,8 @@ export async function inviteUser(input: {
   try {
     const invite = await createInvite(input.invite)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(USERS_TAG)
 
     return { ok: true, data: invite }
   } catch (error) {
@@ -70,7 +72,8 @@ export async function resetUserPasswordAction(input: {
   try {
     await resetUserPassword(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(USERS_TAG)
 
     return { ok: true, data: null }
   } catch (error) {
@@ -87,7 +90,8 @@ export async function resetUserMfaAction(input: {
   try {
     await resetUserMfa(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(USERS_TAG)
 
     return { ok: true, data: null }
   } catch (error) {
@@ -104,7 +108,8 @@ export async function revokeInviteAction(input: {
   try {
     await revokeInvite(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(USERS_TAG)
 
     return { ok: true, data: null }
   } catch (error) {
@@ -121,7 +126,8 @@ export async function resendInviteAction(input: {
   try {
     await resendInvite(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(USERS_TAG)
 
     return { ok: true, data: null }
   } catch (error) {
