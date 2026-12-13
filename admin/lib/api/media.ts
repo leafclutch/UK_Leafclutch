@@ -1,8 +1,9 @@
 import "server-only"
 
-import { cacheLife } from "next/cache"
+import { cacheLife, cacheTag } from "next/cache"
 
-import { ApiError } from "./errors"
+import { MEDIA_TAG } from "@/lib/cache-tags"
+import { assertId } from "./id"
 import { authedRequest, fetchPage, listAllPages, type CursorPage } from "./server"
 import type {
   Media,
@@ -14,20 +15,13 @@ import type {
 } from "./types"
 
 const MEDIA_PATH = "/admin/media"
-const MEDIA_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Reject a non-UUID id before it reaches the URL. `fetch` normalises `..`
  * segments, so an encoded route param could otherwise retarget the request.
  */
 function mediaPath(id: string): string {
-  if (!MEDIA_ID_PATTERN.test(id)) {
-    throw new ApiError({
-      status: 400,
-      code: "invalid_id",
-      message: "That media item could not be found.",
-    })
-  }
+  assertId(id, "That media item could not be found.")
 
   return `${MEDIA_PATH}/${id}`
 }
@@ -36,6 +30,7 @@ export async function listMedia(): Promise<Media[]> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
   cacheLife({ stale: 60 })
+  cacheTag(MEDIA_TAG)
 
   return listAllPages<Media>(MEDIA_PATH)
 }
@@ -47,6 +42,7 @@ export async function listMediaPage(
 ): Promise<CursorPage<Media>> {
   "use cache: private"
   cacheLife({ stale: 60 })
+  cacheTag(MEDIA_TAG)
 
   return fetchPage<Media>(MEDIA_PATH, { q: filters.q, visibility: filters.visibility }, cursor)
 }

@@ -19,6 +19,7 @@ import {
 import { InlineAlert } from "@/components/shared/inline-alert"
 import { PageHeader } from "@/components/shared/page-header"
 import { SearchInput } from "@/components/shared/search-input"
+import { UnsavedChangesGuard } from "@/components/shared/unsaved-changes-guard"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -44,6 +45,7 @@ import { useActionToast } from "@/hooks/use-action-toast"
 import { loadMedia, loadMediaPage, removeMedia, saveMedia } from "@/lib/actions/media"
 import type { Media, MediaPatch } from "@/lib/api/types"
 import { asString, cloneValues, isSameValues } from "@/lib/forms"
+import { ACCEPTED_MEDIA_TYPES, isImageMedia, isPdfMedia } from "@/lib/media-types"
 import { formatDate } from "@/lib/time"
 import type { FormValues } from "@/lib/types/forms"
 import { cn } from "@/lib/utils"
@@ -114,14 +116,6 @@ const TYPE_FILTERS = [
   { value: "documents", label: "Documents" },
 ] as const
 
-const ACCEPTED_MEDIA_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-  "application/pdf",
-]
-
 export function MediaScreen({
   initialRecords,
   initialCursor,
@@ -155,6 +149,15 @@ export function MediaScreen({
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const searchTimer = useRef<number | null>(null)
+
+  // Clear a pending search debounce on unmount so it cannot fire late.
+  useEffect(
+    () => () => {
+      if (searchTimer.current) window.clearTimeout(searchTimer.current)
+    },
+    [],
+  )
+
   const requestId = useRef(0)
   const { role } = useSession()
   const invalidatePickers = useInvalidatePickerRecords()
@@ -163,6 +166,7 @@ export function MediaScreen({
   const active = records.find((record) => record.id === activeId) ?? records[0]
   const activeValues = active ? values[active.id] : {}
   const dirty = Boolean(active) && !isSameValues(activeValues, saved[active?.id ?? ""])
+  const anyDirty = records.some((record) => !isSameValues(values[record.id], saved[record.id]))
   const dirtyRef = useRef(dirty)
   useEffect(() => {
     dirtyRef.current = dirty
@@ -327,18 +331,17 @@ export function MediaScreen({
 
     setPending(true)
 
-    let results: Awaited<ReturnType<typeof removeMedia>>[] = []
-    await trackResult(
-      Promise.all(selectedIds.map((id) => removeMedia({ id, path: "/media" }))).then((values) => {
-        results = values
-        return values.find((entry) => !entry.ok) ?? { ok: true as const, data: values }
-      }),
-      {
-        pending: `Deleting ${selectedIds.length} media file${selectedIds.length === 1 ? "" : "s"}…`,
-        success: `${selectedIds.length} media file${selectedIds.length === 1 ? "" : "s"} deleted`,
+    const ids = selectedIds
+    const results = await track(Promise.all(ids.map((id) => removeMedia({ id, path: "/media" }))), {
+      pending: `Deleting ${ids.length} media file${ids.length === 1 ? "" : "s"}…`,
+      success: (entries) => {
+        const removed = entries.filter((entry) => entry.ok).length
+        return removed === entries.length
+          ? `${removed} media file${removed === 1 ? "" : "s"} deleted`
+          : `${removed} of ${entries.length} media files deleted`
       },
-    )
-    const removed = new Set(selectedIds.filter((_, index) => results[index]?.ok))
+    })
+    const removed = new Set(ids.filter((_, index) => results[index]?.ok))
 
     setPending(false)
     setConfirmBulkDelete(false)
@@ -347,18 +350,28 @@ export function MediaScreen({
     setSelectedIds([])
   }
 
+  function patchFor(recordValues: FormValues): MediaPatch {
+    return {
+      original_filename: asString(recordValues.original_filename),
+      alt_text: asString(recordValues.alt_text).trim() || null,
+      visibility: asString(recordValues.visibility) === "private" ? "private" : "public",
+      width:
+        typeof recordValues.width === "number" && recordValues.width > 0
+          ? recordValues.width
+          : null,
+      height:
+        typeof recordValues.height === "number" && recordValues.height > 0
+          ? recordValues.height
+          : null,
+    }
+  }
+
   async function save() {
     if (!active || pending) return
 
     setPending(true)
 
-    const patch: MediaPatch = {
-      original_filename: asString(activeValues.original_filename),
-      alt_text: asString(activeValues.alt_text).trim() || null,
-      visibility: asString(activeValues.visibility) === "private" ? "private" : "public",
-      width: typeof activeValues.width === "number" ? activeValues.width : null,
-      height: typeof activeValues.height === "number" ? activeValues.height : null,
-    }
+    const patch = patchFor(activeValues)
     const result = await trackResult(saveMedia({ id: active.id, patch, path: "/media" }), {
       pending: `Saving “${patch.original_filename}”…`,
       success: `“${patch.original_filename}” saved`,
@@ -373,6 +386,59 @@ export function MediaScreen({
       current.map((record) => (record.id === result.data.id ? result.data : record)),
     )
     setSaved((current) => ({ ...current, [active.id]: cloneValues(activeValues) }))
+  }
+
+  /**
+   * Persist every dirty row, for the unsaved-changes guard: its Save must not
+   * write only the open row and lose the others' edits.
+   */
+  async function saveAll(): Promise<boolean> {
+    if (pending) return false
+
+    const jobs = records.filter((record) => !isSameValues(values[record.id], saved[record.id]))
+    if (jobs.length === 0) return true
+
+    setPending(true)
+
+    try {
+      const results = await track(
+        Promise.all(
+          jobs.map((record) =>
+            saveMedia({ id: record.id, patch: patchFor(values[record.id]), path: "/media" }),
+          ),
+        ).then((results) => {
+          const failure = results.find((result) => !result.ok)
+          if (failure && !failure.ok) throw new Error(failure.message)
+          return results
+        }),
+        {
+          pending: jobs.length > 1 ? "Saving changes…" : "Saving…",
+          success: "Changes saved",
+        },
+      )
+
+      invalidatePickers()
+      setRecords((current) =>
+        current.map((record) => {
+          const index = jobs.findIndex((job) => job.id === record.id)
+          const result = index >= 0 ? results[index] : undefined
+          return result?.ok ? result.data : record
+        }),
+      )
+      setSaved((current) => {
+        const next = { ...current }
+        jobs.forEach((record) => {
+          next[record.id] = cloneValues(values[record.id])
+        })
+        return next
+      })
+
+      return true
+    } catch {
+      return false
+    } finally {
+      setPending(false)
+    }
   }
 
   function discard() {
@@ -409,7 +475,7 @@ export function MediaScreen({
   async function upload(file: File, altText: string) {
     setPending(true)
 
-    const fileVisibility = file.type === "application/pdf" ? "private" : "public"
+    const fileVisibility = isPdfMedia(file) ? "private" : "public"
     const form = new FormData()
     form.set("file", file)
     form.set("visibility", fileVisibility)
@@ -455,6 +521,12 @@ export function MediaScreen({
 
   function selectFile(file: File) {
     setLoadError(null)
+
+    if (!isImageMedia(file) && !isPdfMedia(file)) {
+      setLoadError("Only JPEG, PNG, WebP, AVIF images and PDFs can be uploaded.")
+      return
+    }
+
     setPendingFile(file)
     setUploadAlt("")
   }
@@ -466,10 +538,6 @@ export function MediaScreen({
 
     const file = event.dataTransfer.files?.[0]
     if (!file) return
-    if (!ACCEPTED_MEDIA_TYPES.includes(file.type)) {
-      setLoadError("Only JPEG, PNG, WebP, AVIF images and PDFs can be uploaded.")
-      return
-    }
 
     selectFile(file)
   }
@@ -949,7 +1017,7 @@ export function MediaScreen({
             <DialogTitle>Upload file</DialogTitle>
             <DialogDescription className="truncate">{pendingFile?.name}</DialogDescription>
           </DialogHeader>
-          {pendingFile?.type.startsWith("image/") ? (
+          {pendingFile && isImageMedia(pendingFile) ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="upload-alt-text">Alt text</Label>
               <Input
@@ -986,7 +1054,7 @@ export function MediaScreen({
               disabled={
                 pending ||
                 !pendingFile ||
-                (pendingFile.type.startsWith("image/") && uploadAlt.trim().length === 0)
+                (isImageMedia(pendingFile) && uploadAlt.trim().length === 0)
               }
               onClick={() => {
                 if (pendingFile) void upload(pendingFile, uploadAlt)
@@ -998,6 +1066,8 @@ export function MediaScreen({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UnsavedChangesGuard dirty={anyDirty} onSave={saveAll} />
     </div>
   )
 }

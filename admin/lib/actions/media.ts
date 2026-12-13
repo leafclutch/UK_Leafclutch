@@ -1,11 +1,11 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-
 import { deleteMedia, listMediaPage, patchMedia, readMedia } from "@/lib/api/media"
 import type { CursorPage } from "@/lib/api/server"
 import type { Media, MediaPatch } from "@/lib/api/types"
 import { requireRole, requireSessionUser } from "@/lib/auth/server"
+import { MEDIA_TAG } from "@/lib/cache-tags"
+import { invalidateTag, revalidateAfterWrite } from "./revalidate"
 import { actionFailure, type ActionResult } from "./result"
 
 export async function loadMediaPage(input: {
@@ -45,7 +45,8 @@ export async function saveMedia(input: {
   try {
     const media = await patchMedia(input.id, input.patch)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(MEDIA_TAG)
 
     return { ok: true, data: media }
   } catch (error) {
@@ -62,7 +63,8 @@ export async function removeMedia(input: {
   try {
     await deleteMedia(input.id)
 
-    revalidatePath(input.path)
+    revalidateAfterWrite(input.path)
+    invalidateTag(MEDIA_TAG)
 
     return { ok: true, data: null }
   } catch (error) {

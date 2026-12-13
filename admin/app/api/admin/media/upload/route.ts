@@ -4,8 +4,11 @@ import { NextResponse } from "next/server"
 
 import { describeApiError, isApiError } from "@/lib/api/errors"
 import { completeMediaUpload, requestMediaUpload } from "@/lib/api/media"
+import { invalidateTag } from "@/lib/actions/revalidate"
 import { authError, sameOrigin } from "@/lib/auth/route-helpers"
-import { requireSessionUser } from "@/lib/auth/server"
+import { requireApiSessionUser } from "@/lib/auth/server"
+import { MEDIA_TAG } from "@/lib/cache-tags"
+import { imageDimensions, sniffMediaType } from "@/lib/media-types"
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 // Multipart framing adds a little overhead on top of the file itself.
@@ -24,11 +27,25 @@ export async function POST(request: Request) {
     return authError(403, "forbidden", "This request came from another site.")
   }
 
-  // Redirects to the session-error route unless there is an aal2 session.
-  await requireSessionUser()
+  // A JSON 401 rather than a redirect: this route is called with `fetch`, so a
+  // redirect would land the caller on the login HTML and fail its JSON parse.
+  try {
+    await requireApiSessionUser()
+  } catch (error) {
+    const presentation = describeApiError(error)
+    const status = isApiError(error) && error.status ? error.status : 401
 
-  const declaredLength = Number(request.headers.get("content-length") ?? 0)
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    return NextResponse.json(
+      { error: { code: presentation.kind, message: presentation.description } },
+      { status },
+    )
+  }
+
+  const declared = request.headers.get("content-length")
+  const declaredLength = declared === null ? Number.NaN : Number(declared)
+  // Reject a body we cannot bound: with no length, `formData()` would buffer the
+  // whole request into memory before the file size is checked.
+  if (!Number.isFinite(declaredLength) || declaredLength > MAX_BODY_BYTES) {
     return NextResponse.json(
       {
         error: {
@@ -79,11 +96,29 @@ export async function POST(request: Request) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer())
+    // Trust the bytes, not the client-declared type: reject anything whose magic
+    // signature is not an accepted image or PDF.
+    const mimeType = sniffMediaType(bytes)
+    if (!mimeType) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "validation_error",
+            message: "Choose a JPEG, PNG, WebP, AVIF image or a PDF.",
+          },
+        },
+        { status: 422 },
+      )
+    }
+
     const checksum = createHash("sha256").update(bytes).digest("hex")
+    // The contract stores width/height as client assertions; read them from the
+    // bytes for images, and leave a PDF's null.
+    const dimensions = imageDimensions(bytes, mimeType)
 
     const target = await requestMediaUpload({
       filename: file.name,
-      mime_type: file.type || "application/octet-stream",
+      mime_type: mimeType,
       byte_size: file.size,
       visibility,
       alt_text: altText,
@@ -106,14 +141,16 @@ export async function POST(request: Request) {
       bucket: target.bucket,
       object_key: target.object_key,
       original_filename: file.name,
-      mime_type: file.type || "application/octet-stream",
+      mime_type: mimeType,
       byte_size: file.size,
       checksum,
-      width: null,
-      height: null,
+      width: dimensions?.width ?? null,
+      height: dimensions?.height ?? null,
       alt_text: altText,
       visibility,
     })
+
+    invalidateTag(MEDIA_TAG)
 
     return NextResponse.json(media, { status: 201 })
   } catch (error) {

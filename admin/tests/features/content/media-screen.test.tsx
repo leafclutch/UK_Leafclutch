@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -22,11 +22,14 @@ vi.mock("@/components/providers/session-provider", () => ({
 }))
 vi.mock("@/hooks/use-action-toast", () => ({
   useActionToast: () => ({
-    track: vi.fn(),
+    track: async (promise: Promise<unknown>) => await promise,
     trackResult: async (promise: Promise<unknown>) => await promise,
   }),
 }))
 vi.mock("@/hooks/use-reduced-motion", () => ({ useReducedMotion: () => true }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+}))
 vi.mock("@/components/shared/animated-list", () => ({
   AnimatedList: ({
     items,
@@ -161,5 +164,26 @@ describe("the media library", () => {
         },
       }),
     )
+  })
+})
+
+describe("the media search filter", () => {
+  it("clears a pending search debounce on unmount", () => {
+    vi.useFakeTimers()
+    const clearSpy = vi.spyOn(window, "clearTimeout")
+
+    try {
+      const { unmount } = renderScreen()
+
+      fireEvent.change(screen.getByLabelText("Search media"), { target: { value: "roof" } })
+      clearSpy.mockClear()
+
+      unmount()
+
+      expect(clearSpy).toHaveBeenCalled()
+    } finally {
+      clearSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })

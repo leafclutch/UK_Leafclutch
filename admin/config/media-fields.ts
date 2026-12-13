@@ -34,8 +34,8 @@ export const MEDIA_FIELDS: readonly FieldGroup[] = [
     title: "Dimensions",
     description: "Optional technical metadata. Clearing a value removes it.",
     fields: [
-      { name: "width", label: "Width", control: "number", min: 0, max: 20000 },
-      { name: "height", label: "Height", control: "number", min: 0, max: 20000 },
+      { name: "width", label: "Width", control: "number", min: 1, max: 20000 },
+      { name: "height", label: "Height", control: "number", min: 1, max: 20000 },
     ],
   },
   {
