@@ -1,9 +1,9 @@
 import type { ApiSchemas } from "./types"
 
 export type ApiErrorCode = ApiSchemas["Error"]["code"]
-export type ApiFieldErrors = NonNullable<ApiSchemas["Error"]["fields"]>
-export type ApiErrorDetails = NonNullable<ApiSchemas["Error"]["details"]>
-export type ApiErrorPayload = ApiSchemas["ErrorResponse"]
+type ApiFieldErrors = NonNullable<ApiSchemas["Error"]["fields"]>
+type ApiErrorDetails = NonNullable<ApiSchemas["Error"]["details"]>
+type ApiErrorPayload = ApiSchemas["ErrorResponse"]
 
 type ApiErrorInit = {
   status: number
@@ -94,7 +94,7 @@ export function toApiError(status: number, payload: unknown, headerRequestId?: s
   })
 }
 
-export type ApiErrorKind =
+type ApiErrorKind =
   | "unauthenticated"
   | "idle"
   | "mfa"
@@ -108,9 +108,9 @@ export type ApiErrorKind =
   | "server"
   | "unknown"
 
-export type ApiErrorAction = "sign-in" | "dashboard" | "reload" | "retry" | "none"
+type ApiErrorAction = "sign-in" | "dashboard" | "reload" | "retry" | "none"
 
-export type ApiErrorPresentation = {
+type ApiErrorPresentation = {
   kind: ApiErrorKind
   title: string
   description: string

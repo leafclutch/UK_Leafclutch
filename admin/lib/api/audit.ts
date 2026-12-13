@@ -7,7 +7,7 @@ import type { AuditEntry } from "./types"
 
 const AUDIT_PATH = "/admin/audit"
 
-export type AuditQuery = {
+type AuditQuery = {
   from?: string
   to?: string
   actor_id?: string

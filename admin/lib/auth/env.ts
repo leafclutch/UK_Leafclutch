@@ -5,7 +5,7 @@
  * the browser must never receive a Supabase key or the shared secret.
  */
 
-export type SupabaseConfig = {
+type SupabaseConfig = {
   url: string
   publishableKey: string
 }

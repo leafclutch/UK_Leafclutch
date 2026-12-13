@@ -6,13 +6,13 @@ import type { FormValues } from "@/lib/types/forms"
 /** Pseudo-category for services with no category, or one that no longer exists. */
 export const UNCATEGORISED = "__uncategorised"
 
-export type ServiceCategory = {
+type ServiceCategory = {
   id: string
   label: string
   description: string
 }
 
-export type ServiceLane = ServiceCategory & {
+type ServiceLane = ServiceCategory & {
   records: ContentRecord[]
 }
 

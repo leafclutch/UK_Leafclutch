@@ -6,11 +6,11 @@ type Query<T extends keyof ApiPaths, M extends keyof ApiPaths[T]> = ApiPaths[T][
   ? NonNullable<Q>
   : never
 
-export type ContentListQuery = Query<"/api/v1/admin/content/{collection}", "get">
-export type MediaListQuery = Query<"/api/v1/admin/media", "get">
-export type EnquiryListQuery = Query<"/api/v1/admin/enquiries", "get">
-export type AuditListQuery = Query<"/api/v1/admin/audit", "get">
-export type ApprovalListQuery = Query<"/api/v1/admin/approvals", "get">
+type ContentListQuery = Query<"/api/v1/admin/content/{collection}", "get">
+type MediaListQuery = Query<"/api/v1/admin/media", "get">
+type EnquiryListQuery = Query<"/api/v1/admin/enquiries", "get">
+type AuditListQuery = Query<"/api/v1/admin/audit", "get">
+type ApprovalListQuery = Query<"/api/v1/admin/approvals", "get">
 
 const content = ["content"] as const
 const media = ["media"] as const

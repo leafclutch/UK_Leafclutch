@@ -126,7 +126,7 @@ export function LoadingFilterPills({ labels }: { labels: readonly string[] }) {
 }
 
 /** Vertical tab rail, matching Settings and Page sections. The first tab is shown active. */
-export function LoadingTabRail({ labels }: { labels: readonly string[] }) {
+function LoadingTabRail({ labels }: { labels: readonly string[] }) {
   return (
     <div className="flex w-max gap-1 rounded-full bg-card p-1 shadow-card lg:w-full lg:flex-col lg:rounded-3xl lg:p-2">
       {labels.map((label, index) => (

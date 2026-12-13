@@ -7,7 +7,7 @@ export const ACCEPTED_MEDIA_TYPES = [
   "application/pdf",
 ] as const
 
-export type AcceptedMediaType = (typeof ACCEPTED_MEDIA_TYPES)[number]
+type AcceptedMediaType = (typeof ACCEPTED_MEDIA_TYPES)[number]
 
 /** Whether a declared type is one the library accepts (client-side pre-check). */
 export function isAcceptedMediaType(value: string): value is AcceptedMediaType {
@@ -34,7 +34,7 @@ export function isPdfMedia(file: { name: string; type: string }): boolean {
   return file.type === "application/pdf" || PDF_EXTENSION.test(file.name)
 }
 
-export type ImageDimensions = { width: number; height: number }
+type ImageDimensions = { width: number; height: number }
 
 function ascii(bytes: Uint8Array, offset: number, length: number): string {
   let result = ""

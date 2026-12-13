@@ -26,7 +26,7 @@ export type ReviewItem = {
   updated: string
 }
 
-export type ExpiringApproval = {
+type ExpiringApproval = {
   id: string
   recordTitle: string
   recordKind: string
@@ -35,7 +35,7 @@ export type ExpiringApproval = {
   daysLeft: number
 }
 
-export type ActivityEntry = {
+type ActivityEntry = {
   id: string
   summary: string
   actor: string
@@ -63,12 +63,12 @@ export type EnquiryOverview = {
   oldestUnansweredDays: number | null
 }
 
-export type MediaOverview = {
+type MediaOverview = {
   total: number
   private: number
 }
 
-export type PendingInvite = {
+type PendingInvite = {
   id: string
   name: string
   email: string
@@ -82,7 +82,7 @@ export type StaffOverview = {
   invites: PendingInvite[]
 }
 
-export type ActivityWeek = {
+type ActivityWeek = {
   /** Short date of the week the bucket starts, for the chart axis. */
   label: string
   publishes: number
@@ -98,7 +98,7 @@ export type ActivityOverview = {
   weeks: ActivityWeek[]
 }
 
-export type DashboardData = {
+type DashboardData = {
   review: {
     items: ReviewItem[]
     pipeline: PipelineCounts

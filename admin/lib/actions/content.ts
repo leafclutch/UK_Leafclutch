@@ -26,7 +26,7 @@ import { formatUpdated } from "@/lib/time"
 import type { FormValues } from "@/lib/types/forms"
 import { actionFailure, type ActionResult } from "./result"
 
-export type SavedRecord = {
+type SavedRecord = {
   record: ContentRecord
   values: FormValues
 }

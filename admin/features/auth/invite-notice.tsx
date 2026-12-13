@@ -3,7 +3,7 @@ import { LogIn } from "lucide-react"
 import { CentredCard } from "@/components/shared/centred-card"
 import { Button } from "@/components/ui/button"
 
-export type InviteNoticeState =
+type InviteNoticeState =
   "missing" | "invalid" | "expired" | "accepted" | "unconfigured" | "unavailable"
 
 const COPY: Record<InviteNoticeState, { title: string; body: string }> = {

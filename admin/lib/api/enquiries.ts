@@ -22,7 +22,7 @@ function enquiryPath(id: string): string {
   return `${ENQUIRIES_PATH}/${id}`
 }
 
-export type EnquiryListFilters = {
+type EnquiryListFilters = {
   status?: EnquiryStatus
   q?: string
   from?: string

@@ -14,7 +14,7 @@ import type {
   SectionTypeByKey,
 } from "./content"
 
-export type FieldCondition = {
+type FieldCondition = {
   field: string
   is: "set" | "empty" | "true" | "false"
 }
@@ -46,12 +46,12 @@ export type TextField = BaseField & {
   defaultValue?: string
 }
 
-export type FixedTextField = BaseField & {
+type FixedTextField = BaseField & {
   control: "fixed-text"
   value: string
 }
 
-export type FixedLinkField = BaseField & {
+type FixedLinkField = BaseField & {
   control: "fixed-link"
   href: string
 }
@@ -66,26 +66,26 @@ export type ActionLinkField = BaseField & {
 }
 
 /** A read-only explanatory note, optionally linking to the owning screen. */
-export type NoteField = BaseField & {
+type NoteField = BaseField & {
   control: "note"
   text: string
   link?: { href: string; label: string }
 }
 
-export type SwitchField = BaseField & {
+type SwitchField = BaseField & {
   control: "switch"
   defaultValue?: boolean
 }
 
 /** A two-state field rendered as a switch, storing one of two string values. */
-export type ToggleField = BaseField & {
+type ToggleField = BaseField & {
   control: "toggle"
   off: FieldOption
   on: FieldOption
   defaultValue?: string
 }
 
-export type SelectField = BaseField & {
+type SelectField = BaseField & {
   control: "select"
   options: readonly FieldOption[]
   defaultValue?: string
@@ -138,7 +138,7 @@ export type MediaField = BaseField & {
   mediaRole?: MediaRole
 }
 
-export type MediaListField = BaseField & {
+type MediaListField = BaseField & {
   control: "media-list"
   minItems?: number
   maxItems?: number
@@ -147,12 +147,12 @@ export type MediaListField = BaseField & {
 }
 
 /** A computed list, read at request time and never stored on the version. */
-export type ReadOnlyListField = BaseField & {
+type ReadOnlyListField = BaseField & {
   control: "read-only-list"
   source: "published_service_titles"
 }
 
-export type BlockListField = BaseField & {
+type BlockListField = BaseField & {
   control: "block-list"
   minItems?: number
   blockKinds?: readonly BlockKind[]

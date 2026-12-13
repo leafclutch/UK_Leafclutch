@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { apiRequest } from "@/lib/api/http"
 import { clientIp } from "@/lib/auth/route-helpers"
 
-export type AuthAuditEvent = "sign_in_failed" | "sign_out" | "password_reset"
+type AuthAuditEvent = "sign_in_failed" | "sign_out" | "password_reset"
 
 function hashEmail(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex")

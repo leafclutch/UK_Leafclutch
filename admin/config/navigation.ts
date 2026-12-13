@@ -17,14 +17,14 @@ import {
 
 export type Role = "admin" | "editor"
 
-export type NavItem = {
+type NavItem = {
   title: string
   href: string
   icon: LucideIcon
   roles: Role[]
 }
 
-export type NavGroup = {
+type NavGroup = {
   label: string
   items: NavItem[]
 }

@@ -2,7 +2,7 @@ import "server-only"
 
 import { ApiError, toApiError } from "./errors"
 
-export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 export type ApiRequestOptions = {
   method?: ApiMethod

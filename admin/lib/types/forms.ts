@@ -6,7 +6,7 @@
  * renderer can serve sections, settings, legal pages and item records.
  */
 
-export type FormPrimitive = string | number | boolean | null
+type FormPrimitive = string | number | boolean | null
 
 export type FormValue = FormPrimitive | FormValue[] | FormValues
 

@@ -1,7 +1,7 @@
 import type { ContentKind, StaffRole } from "@/lib/types/content"
 import { findNavItem } from "@/config/navigation"
 
-export type ContentKindDefinition = {
+type ContentKindDefinition = {
   kind: ContentKind
   label: string
   plural: string
@@ -12,7 +12,7 @@ export type ContentKindDefinition = {
 
 const everyone: readonly StaffRole[] = ["admin", "editor"]
 
-export const CONTENT_KIND_DEFINITIONS: Record<ContentKind, ContentKindDefinition> = {
+const CONTENT_KIND_DEFINITIONS: Record<ContentKind, ContentKindDefinition> = {
   landing_page: {
     kind: "landing_page",
     label: "Landing page",
@@ -95,7 +95,7 @@ export const CONTENT_KIND_DEFINITIONS: Record<ContentKind, ContentKindDefinition
   },
 }
 
-export type ContentSource = {
+type ContentSource = {
   href: string
   page: string
   plural: string

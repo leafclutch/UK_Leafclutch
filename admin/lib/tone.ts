@@ -56,16 +56,6 @@ export const toneGlow: Record<Tone, string> = {
     "bg-[radial-gradient(130%_110%_at_100%_0%,color-mix(in_oklab,var(--color-violet)_10%,transparent),transparent_62%)]",
 }
 
-/** A tinted inset cell, for a figure inside a tile. */
-export const toneCell: Record<Tone, string> = {
-  neutral: "bg-muted/50 ring-border/50",
-  info: "bg-info/[0.07] ring-info/15",
-  success: "bg-success/[0.07] ring-success/15",
-  warning: "bg-warning/[0.07] ring-warning/15",
-  danger: "bg-destructive/[0.07] ring-destructive/15",
-  violet: "bg-violet/[0.07] ring-violet/15",
-}
-
 /** A coloured bloom for a dark surface, where a light tint would disappear. */
 export const toneRichGlow: Record<Tone, string> = {
   neutral: "bg-[radial-gradient(120%_110%_at_100%_0%,rgba(148,163,184,0.24),transparent_62%)]",

@@ -10,7 +10,7 @@ import type { Tone } from "@/lib/tone"
  */
 export type ContentState = "draft" | "in_review" | "published" | "unpublished_changes"
 
-export type VersionPointers = {
+type VersionPointers = {
   draft_state: ContentStatus
   draft_version_id: string | null
   published_version_id: string | null
