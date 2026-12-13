@@ -33,7 +33,6 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Save,
   SearchX,
   Send,
   Trash2,
@@ -47,6 +46,7 @@ import { AnimatedList } from "@/components/shared/animated-list"
 import { Chip } from "@/components/shared/chip"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DetailSection } from "@/components/shared/detail-panel"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { FilterPill } from "@/components/shared/filter-pill"
 import { InlineAlert } from "@/components/shared/inline-alert"
@@ -983,25 +983,13 @@ export function FaqsScreen({ faqs }: { faqs: LoadedCollection }) {
                     {overflowMenu(selected, draftDirty)}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={!draftDirty || pending}
-                      onClick={discard}
-                    >
-                      <Undo2 aria-hidden="true" className="size-4" />
-                      Discard
-                    </Button>
-                    <Button
-                      type="button"
-                      data-save-primary=""
-                      aria-keyshortcuts="Control+S Meta+S"
-                      disabled={!draftDirty || pending}
-                      onClick={() => void save()}
-                    >
-                      <Save aria-hidden="true" className="size-4" />
-                      {busy === "save" ? "Saving…" : "Save changes"}
-                    </Button>
+                    <EditorActionBar
+                      dirty={draftDirty}
+                      pending={pending}
+                      saving={busy === "save"}
+                      onDiscard={discard}
+                      onSave={() => void save()}
+                    />
                   </div>
                 </div>
               </SheetFooter>

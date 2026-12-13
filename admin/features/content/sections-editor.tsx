@@ -2,7 +2,7 @@
 
 import { LayoutGroup, motion } from "framer-motion"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { Save, Undo2 } from "lucide-react"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import { useRef, useState, type KeyboardEvent } from "react"
 import { FieldGroupForm } from "@/features/content/field-group-form"
 import { VersionList } from "@/features/content/version-list"
@@ -326,25 +326,13 @@ export function SectionsEditor({ sections }: { sections: Record<SectionKey, Load
         badgeTone={CONTENT_STATE_TONES[activeMeta.status]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!dirty[active] || pending}
-              onClick={() => discardSection(active)}
-            >
-              <Undo2 aria-hidden="true" className="size-4" />
-              Discard
-            </Button>
-            <Button
-              type="button"
-              data-save-primary=""
-              aria-keyshortcuts="Control+S Meta+S"
-              disabled={!dirty[active] || pending}
-              onClick={() => saveSection(active)}
-            >
-              <Save aria-hidden="true" className="size-4" />
-              {pending ? "Saving…" : "Save changes"}
-            </Button>
+            <EditorActionBar
+              dirty={dirty[active]}
+              pending={pending}
+              saving={pending}
+              onDiscard={() => discardSection(active)}
+              onSave={() => saveSection(active)}
+            />
           </div>
         }
         footer={

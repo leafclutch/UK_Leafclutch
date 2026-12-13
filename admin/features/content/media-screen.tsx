@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, ExternalLink, Save, Trash2, Undo2, Upload, X } from "lucide-react"
+import { Check, ExternalLink, Trash2, Upload, X } from "lucide-react"
 import NextImage from "next/image"
 import { useEffect, useRef, useState, type DragEvent } from "react"
 import filePlaceholder from "@/components/icons/file_placeholder.webp"
@@ -10,6 +10,7 @@ import { useInvalidatePickerRecords } from "@/components/providers/picker-record
 import { AnimatedList } from "@/components/shared/animated-list"
 import { Chip } from "@/components/shared/chip"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import {
   DetailHeader,
   DetailRow,
@@ -966,25 +967,13 @@ export function MediaScreen({
                 ) : null}
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={!dirty || pending}
-                  onClick={discard}
-                >
-                  <Undo2 aria-hidden="true" className="size-4" />
-                  Discard
-                </Button>
-                <Button
-                  type="button"
-                  data-save-primary=""
-                  aria-keyshortcuts="Control+S Meta+S"
-                  disabled={!dirty || pending}
-                  onClick={save}
-                >
-                  <Save aria-hidden="true" className="size-4" />
-                  {pending ? "Saving…" : "Save changes"}
-                </Button>
+                <EditorActionBar
+                  dirty={dirty}
+                  pending={pending}
+                  saving={pending}
+                  onDiscard={discard}
+                  onSave={save}
+                />
               </div>
             </div>
           </SheetFooter>

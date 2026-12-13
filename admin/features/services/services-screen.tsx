@@ -14,6 +14,7 @@ import { DataTable } from "@/components/shared/data-table"
 import { EmptyState } from "@/components/shared/empty-state"
 import { FilterPill } from "@/components/shared/filter-pill"
 import { PageHeader } from "@/components/shared/page-header"
+import { Pagination } from "@/components/shared/pagination"
 import { RowAction } from "@/components/shared/row-action"
 import { SearchInput } from "@/components/shared/search-input"
 import { Button } from "@/components/ui/button"
@@ -445,36 +446,14 @@ export function ServicesScreen({
             </TableBody>
           </DataTable>
 
-          {pageCount > 1 ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1">
-              <p className="text-sm text-muted-foreground tabular-nums">
-                Showing {pageStart + 1}–{pageStart + pageRecords.length} of {rows.length}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={pageIndex === 0}
-                  onClick={() => setPage(pageIndex - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground tabular-nums">
-                  Page {pageIndex + 1} of {pageCount}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={pageIndex >= pageCount - 1}
-                  onClick={() => setPage(pageIndex + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <Pagination
+            pageStart={pageStart}
+            shown={pageRecords.length}
+            total={rows.length}
+            pageIndex={pageIndex}
+            pageCount={pageCount}
+            onPageChange={setPage}
+          />
         </>
       )}
 

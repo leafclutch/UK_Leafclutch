@@ -40,6 +40,24 @@ export function formatUpdated(value: string): string {
   return Number.isNaN(date.getTime()) ? "" : SHORT_DATE_TIME_FORMAT.format(date)
 }
 
+/** A `yyyy-mm-dd` value as a local date, so the calendar never shifts a day. */
+export function parseDay(value: string | undefined): Date | undefined {
+  if (!value) return undefined
+
+  const [year, month, day] = value.split("-").map(Number)
+  if (!year || !month || !day) return undefined
+
+  return new Date(year, month - 1, day)
+}
+
+/** A local date as the `yyyy-mm-dd` string the date pickers store. */
+export function toDayValue(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 /** Today's civil date in London, the contract's reference for approval expiry. */
 export function londonToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date())

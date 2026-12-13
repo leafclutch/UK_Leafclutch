@@ -23,21 +23,11 @@ import {
 } from "@tanstack/react-query"
 import { AnimatePresence, motion } from "framer-motion"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import {
-  Clock,
-  Download,
-  GripVertical,
-  Mail,
-  Save,
-  Send,
-  StickyNote,
-  Trash2,
-  Undo2,
-  X,
-} from "lucide-react"
+import { Clock, Download, GripVertical, Mail, Send, StickyNote, Trash2, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Chip } from "@/components/shared/chip"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import { DatePicker } from "@/components/shared/date-picker"
 import { DateRangePicker } from "@/components/shared/date-range-picker"
 import {
@@ -215,7 +205,7 @@ function EnquiryCard({
         animate={{ opacity: 1, y: 0 }}
         exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
         transition={{
-          duration: reduceMotion ? 0.12 : 0.2,
+          duration: reduceMotion ? 0.1 : 0.16,
           ease: reduceMotion ? "easeOut" : [0.16, 1, 0.3, 1],
         }}
         className="group/card relative overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-border/60 transition-shadow hover:shadow-card"
@@ -1066,25 +1056,13 @@ export function EnquiriesScreen({
                     Delete
                   </Button>
                   <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={!dirty || pending}
-                      onClick={discard}
-                    >
-                      <Undo2 aria-hidden="true" className="size-4" />
-                      Discard
-                    </Button>
-                    <Button
-                      type="button"
-                      data-save-primary=""
-                      aria-keyshortcuts="Control+S Meta+S"
-                      disabled={!dirty || pending}
-                      onClick={save}
-                    >
-                      <Save aria-hidden="true" className="size-4" />
-                      {pending ? "Saving…" : "Save changes"}
-                    </Button>
+                    <EditorActionBar
+                      dirty={dirty}
+                      pending={pending}
+                      saving={pending}
+                      onDiscard={discard}
+                      onSave={save}
+                    />
                   </div>
                 </div>
               </SheetFooter>

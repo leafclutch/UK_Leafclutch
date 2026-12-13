@@ -8,25 +8,8 @@ import type { DateRange } from "react-day-picker"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { formatDate } from "@/lib/time"
+import { formatDate, parseDay, toDayValue } from "@/lib/time"
 import { cn } from "@/lib/utils"
-
-/** A `yyyy-mm-dd` value as a local date, so the calendar never shifts a day. */
-function parseDay(value: string | undefined): Date | undefined {
-  if (!value) return undefined
-
-  const [year, month, day] = value.split("-").map(Number)
-  if (!year || !month || !day) return undefined
-
-  return new Date(year, month - 1, day)
-}
-
-function toDayValue(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 function toRange(from: string, to: string): DateRange | undefined {
   const start = parseDay(from)

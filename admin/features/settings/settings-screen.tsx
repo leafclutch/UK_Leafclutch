@@ -2,14 +2,13 @@
 
 import { LayoutGroup, motion } from "framer-motion"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { Save, Undo2 } from "lucide-react"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import { useRef, useState, type KeyboardEvent } from "react"
 import { TabIndicator } from "@/components/shared/tab-indicator"
 import { PageHeader } from "@/components/shared/page-header"
 import { RevisionLine } from "@/components/shared/revision-line"
 import { InReviewEditDialog } from "@/components/shared/in-review-edit-dialog"
 import { UnsavedChangesGuard } from "@/components/shared/unsaved-changes-guard"
-import { Button } from "@/components/ui/button"
 import { SETTINGS_TABS } from "@/config/settings-fields"
 import { FieldGroupForm } from "@/features/content/field-group-form"
 import { useActionToast } from "@/hooks/use-action-toast"
@@ -166,25 +165,13 @@ export function SettingsScreen({ settings }: { settings: LoadedSingleton }) {
         badgeTone={CONTENT_STATE_TONES[state]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!dirty[active] || pending}
-              onClick={discard}
-            >
-              <Undo2 aria-hidden="true" className="size-4" />
-              Discard
-            </Button>
-            <Button
-              type="button"
-              data-save-primary=""
-              aria-keyshortcuts="Control+S Meta+S"
-              disabled={!dirty[active] || pending}
-              onClick={save}
-            >
-              <Save aria-hidden="true" className="size-4" />
-              {pending ? "Saving…" : "Save changes"}
-            </Button>
+            <EditorActionBar
+              dirty={dirty[active]}
+              pending={pending}
+              saving={pending}
+              onDiscard={discard}
+              onSave={save}
+            />
           </div>
         }
         footer={

@@ -40,9 +40,7 @@ import {
   RefreshCw,
   SearchX,
   Send,
-  Save,
   Trash2,
-  Undo2,
   X,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -50,11 +48,13 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { InlineAlert } from "@/components/shared/inline-alert"
 import { AnimatedList } from "@/components/shared/animated-list"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import { InReviewEditDialog } from "@/components/shared/in-review-edit-dialog"
 import { UnsavedChangesGuard } from "@/components/shared/unsaved-changes-guard"
 import { EmptyState } from "@/components/shared/empty-state"
 import { FilterPill } from "@/components/shared/filter-pill"
 import { PageHeader } from "@/components/shared/page-header"
+import { Pagination } from "@/components/shared/pagination"
 import { RevisionHistoryButton } from "@/components/shared/revision-line"
 import { SearchInput } from "@/components/shared/search-input"
 import { ViewTabs } from "@/components/shared/view-tabs"
@@ -109,7 +109,7 @@ import type { FormValues } from "@/lib/types/forms"
 import { toneText } from "@/lib/tone"
 import { cn } from "@/lib/utils"
 
-export type CollectionSnapshot = {
+type CollectionSnapshot = {
   records: Record<string, ContentRecord[]>
   values: Record<string, Record<string, FormValues>>
 }
@@ -261,7 +261,7 @@ function RecordRow({
               aria-hidden="true"
               layoutId={layoutId}
               transition={
-                reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.35 }
+                reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.22 }
               }
               className="absolute inset-0 rounded-2xl bg-card shadow-card ring-1 ring-border/60"
             />
@@ -1110,20 +1110,13 @@ export function CollectionScreen({
         badgeTone={CONTENT_TONES[recordState]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="ghost" disabled={!dirty || pending} onClick={discard}>
-              <Undo2 aria-hidden="true" className="size-4" />
-              Discard
-            </Button>
-            <Button
-              type="button"
-              data-save-primary=""
-              aria-keyshortcuts="Control+S Meta+S"
-              disabled={!dirty || pending}
-              onClick={save}
-            >
-              <Save aria-hidden="true" className="size-4" />
-              {busy === "save" ? "Saving…" : "Save changes"}
-            </Button>
+            <EditorActionBar
+              dirty={dirty}
+              pending={pending}
+              saving={busy === "save"}
+              onDiscard={discard}
+              onSave={save}
+            />
             {canSubmit ? (
               <Button type="button" variant="warning" disabled={pending} onClick={submitForReview}>
                 <Send aria-hidden="true" className="size-4" />
@@ -1413,37 +1406,14 @@ export function CollectionScreen({
                 </SortableContext>
               </DndContext>
 
-              {pageCount > 1 ? (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1">
-                  <p className="text-sm text-muted-foreground tabular-nums">
-                    Showing {pageStart + 1}–{pageStart + pageRecords.length} of{" "}
-                    {visibleRecords.length}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={pageIndex === 0}
-                      onClick={() => setPage(pageIndex - 1)}
-                    >
-                      Previous
-                    </Button>
-                    <span className="text-sm text-muted-foreground tabular-nums">
-                      Page {pageIndex + 1} of {pageCount}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={pageIndex >= pageCount - 1}
-                      onClick={() => setPage(pageIndex + 1)}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+              <Pagination
+                pageStart={pageStart}
+                shown={pageRecords.length}
+                total={visibleRecords.length}
+                pageIndex={pageIndex}
+                pageCount={pageCount}
+                onPageChange={setPage}
+              />
 
               {visibleRecords.length === 0 ? (
                 <EmptyState
@@ -1585,31 +1555,17 @@ export function CollectionScreen({
         </div>
       </motion.div>
 
-      <Dialog open={confirmUnpublish} onOpenChange={setConfirmUnpublish}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Unpublish this {view.singular}?</DialogTitle>
-            <DialogDescription>
-              It leaves the public site until you publish it again. A draft copy is kept.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setConfirmUnpublish(false)}
-            >
-              <X aria-hidden="true" className="size-4" />
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={pending} onClick={unpublish}>
-              <EyeOff aria-hidden="true" className="size-4" />
-              {busy === "unpublish" ? "Unpublishing…" : "Unpublish"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={confirmUnpublish}
+        onOpenChange={setConfirmUnpublish}
+        title={`Unpublish this ${view.singular}?`}
+        description="It leaves the public site until you publish it again. A draft copy is kept."
+        confirmLabel="Unpublish"
+        pendingLabel="Unpublishing…"
+        pending={busy === "unpublish"}
+        confirmIcon={EyeOff}
+        onConfirm={unpublish}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

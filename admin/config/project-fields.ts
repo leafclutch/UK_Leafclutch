@@ -1,4 +1,5 @@
 import type { FieldGroup, FieldOption } from "@/lib/types/fields"
+import { approvalNoteGroup } from "@/config/shared-fields"
 
 export function projectFieldGroups(categories: readonly FieldOption[]): FieldGroup[] {
   return [
@@ -82,17 +83,6 @@ export function projectFieldGroups(categories: readonly FieldOption[]): FieldGro
         },
       ],
     },
-    {
-      title: "Publishing",
-      fields: [
-        {
-          name: "approval_note",
-          label: "Client approval",
-          control: "note",
-          text: "Publishing needs an active, unexpired approval recorded against this exact version. Manage approvals before publishing or after the client changes their decision.",
-          link: { href: "/approvals", label: "Manage approvals" },
-        },
-      ],
-    },
+    approvalNoteGroup,
   ]
 }

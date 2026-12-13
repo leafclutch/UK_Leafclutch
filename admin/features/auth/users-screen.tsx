@@ -12,14 +12,14 @@ import {
   UserRoundCheck,
   UserRoundX,
   X,
-  Save,
-  Undo2,
 } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { useEffect, useRef, useState } from "react"
 import { Chip } from "@/components/shared/chip"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DataTable } from "@/components/shared/data-table"
+import { EditorActionBar } from "@/components/shared/editor-action-bar"
 import {
   DetailHeader,
   DetailRow,
@@ -447,7 +447,7 @@ export function UsersScreen({
                         animate={{ opacity: 1, y: 0 }}
                         exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
                         transition={{
-                          duration: reduceMotion ? 0.12 : 0.2,
+                          duration: reduceMotion ? 0.1 : 0.16,
                           ease: reduceMotion ? "easeOut" : [0.16, 1, 0.3, 1],
                         }}
                         className="cursor-pointer border-b border-border/70 transition-colors hover:bg-muted/40"
@@ -654,7 +654,7 @@ export function UsersScreen({
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
                       transition={{
-                        duration: reduceMotion ? 0.12 : 0.2,
+                        duration: reduceMotion ? 0.1 : 0.16,
                         ease: reduceMotion ? "easeOut" : [0.16, 1, 0.3, 1],
                       }}
                       className="border-b border-border/70 transition-colors hover:bg-muted/40"
@@ -823,25 +823,13 @@ export function UsersScreen({
               {active.id === sessionId ? null : (
                 <SheetFooter>
                   <div className="flex items-center justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={!dirty || pending}
-                      onClick={discard}
-                    >
-                      <Undo2 aria-hidden="true" className="size-4" />
-                      Discard
-                    </Button>
-                    <Button
-                      type="button"
-                      data-save-primary=""
-                      aria-keyshortcuts="Control+S Meta+S"
-                      disabled={!dirty || pending}
-                      onClick={save}
-                    >
-                      <Save aria-hidden="true" className="size-4" />
-                      {pending ? "Saving…" : "Save changes"}
-                    </Button>
+                    <EditorActionBar
+                      dirty={dirty}
+                      pending={pending}
+                      saving={pending}
+                      onDiscard={discard}
+                      onSave={save}
+                    />
                   </div>
                 </SheetFooter>
               )}
@@ -886,7 +874,7 @@ export function UsersScreen({
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={confirmSecurity !== null}
         onOpenChange={(next) => {
           if (!next) {
@@ -894,92 +882,42 @@ export function UsersScreen({
             setSecurityTarget(null)
           }
         }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {confirmSecurity === "password"
-                ? "Send a password reset?"
-                : "Reset the authenticator?"}
-            </DialogTitle>
-            <DialogDescription>
-              {confirmSecurity === "password"
-                ? `A recovery link goes to ${securityUser?.email ?? "this staff member"}. They choose the new password themselves.`
-                : `${securityUser?.name ?? "This staff member"} loses their current authenticator and enrols a new one at next sign-in.`}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setConfirmSecurity(null)}
-            >
-              <X aria-hidden="true" className="size-4" />
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant={confirmSecurity === "password" ? "default" : "destructive"}
-              disabled={pending}
-              onClick={runSecurity}
-            >
-              {confirmSecurity === "password" ? (
-                <Mail aria-hidden="true" className="size-4" />
-              ) : (
-                <ShieldOff aria-hidden="true" className="size-4" />
-              )}
-              {pending ? "Working…" : confirmSecurity === "password" ? "Send reset" : "Reset MFA"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={
+          confirmSecurity === "password" ? "Send a password reset?" : "Reset the authenticator?"
+        }
+        description={
+          confirmSecurity === "password"
+            ? `A recovery link goes to ${securityUser?.email ?? "this staff member"}. They choose the new password themselves.`
+            : `${securityUser?.name ?? "This staff member"} loses their current authenticator and enrols a new one at next sign-in.`
+        }
+        confirmLabel={confirmSecurity === "password" ? "Send reset" : "Reset MFA"}
+        pendingLabel="Working…"
+        confirmIcon={confirmSecurity === "password" ? Mail : ShieldOff}
+        destructive={confirmSecurity !== "password"}
+        pending={pending}
+        onConfirm={runSecurity}
+      />
 
-      <Dialog
+      <ConfirmDialog
         open={confirmInvite !== null}
         onOpenChange={(next) => {
           if (!next) setConfirmInvite(null)
         }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {confirmInvite?.action === "resend"
-                ? "Resend the invitation?"
-                : "Revoke the invitation?"}
-            </DialogTitle>
-            <DialogDescription>
-              {confirmInvite?.action === "resend"
-                ? `A fresh link goes to ${confirmInvite?.invite.email}. An expired invitation is replaced.`
-                : `${confirmInvite?.invite.email ?? "This person"} can no longer use the link.`}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setConfirmInvite(null)}
-            >
-              <X aria-hidden="true" className="size-4" />
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant={confirmInvite?.action === "revoke" ? "destructive" : "default"}
-              disabled={pending}
-              onClick={runInvite}
-            >
-              {confirmInvite?.action === "resend" ? (
-                <Send aria-hidden="true" className="size-4" />
-              ) : (
-                <UserRoundX aria-hidden="true" className="size-4" />
-              )}
-              {pending ? "Working…" : confirmInvite?.action === "resend" ? "Resend" : "Revoke"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={
+          confirmInvite?.action === "resend" ? "Resend the invitation?" : "Revoke the invitation?"
+        }
+        description={
+          confirmInvite?.action === "resend"
+            ? `A fresh link goes to ${confirmInvite?.invite.email}. An expired invitation is replaced.`
+            : `${confirmInvite?.invite.email ?? "This person"} can no longer use the link.`
+        }
+        confirmLabel={confirmInvite?.action === "resend" ? "Resend" : "Revoke"}
+        pendingLabel="Working…"
+        confirmIcon={confirmInvite?.action === "resend" ? Send : UserRoundX}
+        destructive={confirmInvite?.action === "revoke"}
+        pending={pending}
+        onConfirm={runInvite}
+      />
     </div>
   )
 }

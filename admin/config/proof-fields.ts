@@ -1,4 +1,5 @@
 import type { FieldGroup } from "@/lib/types/fields"
+import { approvalNoteGroup } from "@/config/shared-fields"
 
 const figureGroups: readonly FieldGroup[] = [
   {
@@ -74,21 +75,8 @@ const logoGroups: readonly FieldGroup[] = [
   },
 ]
 
-const approvalGroup: FieldGroup = {
-  title: "Publishing",
-  fields: [
-    {
-      name: "approval_note",
-      label: "Client approval",
-      control: "note",
-      text: "Publishing needs an active, unexpired approval recorded against this exact version. Manage approvals before publishing or after the client changes their decision.",
-      link: { href: "/approvals", label: "Manage approvals" },
-    },
-  ],
-}
-
 export const PROOF_GROUPS = {
-  figure: [...figureGroups, approvalGroup],
-  testimonial: [...testimonialGroups, approvalGroup],
-  logo: [...logoGroups, approvalGroup],
+  figure: [...figureGroups, approvalNoteGroup],
+  testimonial: [...testimonialGroups, approvalNoteGroup],
+  logo: [...logoGroups, approvalNoteGroup],
 } as const
