@@ -31,7 +31,7 @@ export function AppSidebar() {
       ?.href ?? null
 
   return (
-    <Sidebar variant="floating" collapsible="icon">
+    <Sidebar>
       <SidebarHeader className="px-2.5 py-3 group-data-[collapsible=icon]:px-1.5">
         <Link
           href="/"
@@ -77,7 +77,7 @@ export function AppSidebar() {
                             initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{
-                              duration: reduceMotion ? 0 : 0.18,
+                              duration: reduceMotion ? 0 : 0.16,
                               ease: "easeOut",
                             }}
                             className="primary-depth absolute inset-0 rounded-full shadow-button"

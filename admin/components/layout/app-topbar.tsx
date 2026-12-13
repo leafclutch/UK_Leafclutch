@@ -7,7 +7,7 @@ import { LondonClock } from "@/components/layout/london-clock"
 import { UserMenu } from "@/components/layout/user-menu"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler"
+import { ThemeToggler } from "@/components/ui/theme-toggler"
 
 export function AppTopbar() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -98,8 +98,7 @@ export function AppTopbar() {
         <div className="flex h-full items-center justify-center">{/* center content */}</div>
         <div className="flex h-full items-center gap-2 justify-self-end">
           <LondonClock />
-          <AnimatedThemeToggler
-            variant="circle"
+          <ThemeToggler
             data-theme-toggle=""
             className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 [&_svg]:size-5"
             aria-label="Toggle colour theme"
