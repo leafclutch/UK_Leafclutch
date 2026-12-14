@@ -26,7 +26,12 @@ export async function POST(request: Request) {
   const email = body?.email?.trim().toLowerCase() ?? ""
   const password = body?.password ?? ""
 
-  if (!email.includes("@") || password.length === 0) {
+  if (
+    !email.includes("@") ||
+    email.length > 254 ||
+    password.length === 0 ||
+    password.length > 1024
+  ) {
     return authError(422, "validation_error", "Enter your email address and password.")
   }
 

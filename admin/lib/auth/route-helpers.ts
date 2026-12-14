@@ -11,9 +11,50 @@ import { isThrottled, retryAfterSeconds } from "@/lib/auth/throttle"
 
 type AssuranceStep = "done" | "mfa" | "enrol"
 
+/** Auth bodies are a handful of fields; anything larger is refused, not buffered. */
+const MAX_JSON_BYTES = 16 * 1024
+
+/** Read the body up to a cap, without trusting a declared length. */
+async function readBodyBounded(request: Request): Promise<string | null> {
+  const declared = request.headers.get("content-length")
+  if (declared !== null && Number(declared) > MAX_JSON_BYTES) return null
+
+  if (!request.body) return ""
+
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    total += value.byteLength
+    if (total > MAX_JSON_BYTES) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+
+  return new TextDecoder().decode(merged)
+}
+
 export async function readJson<T>(request: Request): Promise<T | null> {
+  // Route handlers have no default body cap (unlike server actions' 1 MB), so
+  // bound the read while streaming rather than buffering an unbounded body.
+  const text = await readBodyBounded(request)
+  if (text === null) return null
+
   try {
-    return (await request.json()) as T
+    return JSON.parse(text) as T
   } catch {
     return null
   }

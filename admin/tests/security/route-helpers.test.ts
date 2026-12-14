@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { clientIp, sameOrigin } from "@/lib/auth/route-helpers"
+import { clientIp, readJson, sameOrigin } from "@/lib/auth/route-helpers"
 
 const BASE = "https://admin.leafclutch.test"
 
@@ -95,5 +95,44 @@ describe("clientIp (A-3 trusted proxy hop, never the spoofable first value)", ()
 
   it("returns a stable key when no address headers exist", () => {
     expect(clientIp(post(`${BASE}/`))).toBe("unknown")
+  })
+})
+
+describe("readJson (bounded body)", () => {
+  function bodyRequest(body: string, contentLength: string | null): Request {
+    const bytes = new TextEncoder().encode(body)
+
+    return {
+      headers: new Headers(contentLength === null ? {} : { "content-length": contentLength }),
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes)
+          controller.close()
+        },
+      }),
+    } as unknown as Request
+  }
+
+  it("parses a small JSON body", async () => {
+    const body = JSON.stringify({ email: "a@b.test", password: "secret" })
+
+    await expect(readJson(bodyRequest(body, String(body.length)))).resolves.toEqual({
+      email: "a@b.test",
+      password: "secret",
+    })
+  })
+
+  it("parses a body with no declared length", async () => {
+    await expect(readJson(bodyRequest('{"a":1}', null))).resolves.toEqual({ a: 1 })
+  })
+
+  it("refuses a declared body over the cap", async () => {
+    await expect(readJson(bodyRequest("{}", String(32 * 1024)))).resolves.toBeNull()
+  })
+
+  it("refuses a streamed body that grows past the cap", async () => {
+    const big = `{"pad":"${"x".repeat(20 * 1024)}"}`
+
+    await expect(readJson(bodyRequest(big, null))).resolves.toBeNull()
   })
 })
