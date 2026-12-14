@@ -88,7 +88,7 @@ admin/
 │  ├─ api/                  server-only transport and resource modules
 │  ├─ auth/                 session cookie, Supabase client, guards, throttle
 │  └─ types/                app-side types
-├─ tests/security/          Vitest security suites
+├─ tests/                   Vitest suites: lib, features, components, config, app, security, support
 ├─ e2e/                     Playwright journeys
 ├─ proxy.ts                 middleware gate
 └─ next.config.ts           security headers, caching flags

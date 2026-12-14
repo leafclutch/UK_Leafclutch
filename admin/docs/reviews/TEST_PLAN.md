@@ -1,6 +1,6 @@
 # Admin Panel - Test Plan
 
-Status as of 10 December 2026. This document lists the tests the admin panel needs, what each one
+Status as of 14 December 2026. This document lists the tests the admin panel needs, what each one
 proves and why it is worth writing. It is the record for the work; the suites themselves live under
 `tests/`.
 
@@ -14,13 +14,13 @@ stub-backed journeys.
 | --- | --- | --- |
 | `tests/security/` (A-1…A-13 regressions) | 13 | 86 |
 | `tests/lib/` (logic and transport) | 20 | - |
-| `tests/features/` (component behaviour) | 30 | - |
+| `tests/features/` (component behaviour) | 38 | - |
 | `tests/components/` (shared UI) | 9 | - |
 | `tests/config/` (navigation and search) | 2 | - |
 | `tests/app/` (route handlers) | 6 | - |
 | `e2e/` (journeys) | 5 | 23 |
 
-630 unit and component tests pass, plus 23 end-to-end journeys against the stub API.
+658 unit and component tests pass, plus 23 end-to-end journeys against the stub API.
 
 `npm test` runs everything under `tests/`; `npm run e2e` runs Playwright. Both are wired into CI by
 `.github/workflows/admin-ci.yml` (A-15), alongside typecheck, lint, build and a full-history
@@ -34,6 +34,7 @@ Tests mirror the source tree so the suite for a module sits at the same relative
 tests/
 ├── setup.ts                    shared Testing Library setup and cleanup
 ├── stubs/server-only.ts        Vite stub for Next's server-only marker
+├── support/                    shared fixtures and the query-client render helper
 ├── security/                   A-1…A-13 regression suites (existing)
 ├── lib/                        mirrors lib/
 │   ├── api/
