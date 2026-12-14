@@ -66,7 +66,13 @@ import { queryKeys } from "@/lib/api/query-keys"
 import type { EnquiryDetail, EnquiryStatus } from "@/lib/api/types"
 import type { Tone } from "@/lib/tone"
 import { toneText, toneWash } from "@/lib/tone"
-import { formatDateTime, formatUpdated, timeOptions } from "@/lib/time"
+import {
+  formatDateTime,
+  formatUpdated,
+  instantToLondonInput,
+  londonInputToInstant,
+  timeOptions,
+} from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 const STATUSES: readonly EnquiryStatus[] = ["New", "In progress", "Closed"]
@@ -83,10 +89,6 @@ const STATUS_HINTS: Record<EnquiryStatus, string> = {
   Closed: "Finished",
 }
 
-function toLocalInput(iso: string | null | undefined): string {
-  return iso ? iso.slice(0, 16) : ""
-}
-
 type Draft = { status: EnquiryStatus; first_replied_at: string }
 
 /** One cursor page of enquiries, matching the loader action's return shape. */
@@ -95,7 +97,7 @@ type EnquiryPage = { items: EnquiryDetail[]; nextCursor: string | null }
 function toDraft(record: EnquiryDetail): Draft {
   return {
     status: record.status,
-    first_replied_at: toLocalInput(record.first_replied_at),
+    first_replied_at: instantToLondonInput(record.first_replied_at),
   }
 }
 
@@ -489,7 +491,7 @@ export function EnquiriesScreen({
             patch: {
               status: savedDraft.status,
               first_replied_at: savedDraft.first_replied_at
-                ? new Date(savedDraft.first_replied_at).toISOString()
+                ? londonInputToInstant(savedDraft.first_replied_at)
                 : null,
             },
             path: "/enquiries",

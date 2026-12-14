@@ -6,6 +6,8 @@ import {
   formatDate,
   formatDateTime,
   formatUpdated,
+  instantToLondonInput,
+  londonInputToInstant,
   monthsBetween,
   TIME_OPTIONS,
   timeOptions,
@@ -111,5 +113,32 @@ describe("timeOptions", () => {
   it("does not duplicate a value already on the grid", () => {
     expect(timeOptions("09:00")).toHaveLength(48)
     expect(timeOptions("")).toHaveLength(48)
+  })
+})
+
+describe("Europe/London instants", () => {
+  it("shows a stored instant as London civil time, BST and GMT", () => {
+    // 1 July is BST (+1); 3 December is GMT (+0).
+    expect(instantToLondonInput("2026-07-01T09:00:00Z")).toBe("2026-07-01T10:00")
+    expect(instantToLondonInput("2026-12-03T09:00:00Z")).toBe("2026-12-03T09:00")
+  })
+
+  it("converts a London civil time back to the matching instant", () => {
+    expect(londonInputToInstant("2026-07-01T10:00")).toBe("2026-07-01T09:00:00.000Z")
+    expect(londonInputToInstant("2026-12-03T09:00")).toBe("2026-12-03T09:00:00.000Z")
+  })
+
+  it("round-trips an instant without an hour shift", () => {
+    const summer = "2026-07-01T09:00:00.000Z"
+    const winter = "2026-12-03T09:00:00.000Z"
+
+    expect(londonInputToInstant(instantToLondonInput(summer))).toBe(summer)
+    expect(londonInputToInstant(instantToLondonInput(winter))).toBe(winter)
+  })
+
+  it("treats an absent or unparseable value as empty", () => {
+    expect(instantToLondonInput(null)).toBe("")
+    expect(instantToLondonInput("nonsense")).toBe("")
+    expect(londonInputToInstant("")).toBe("")
   })
 })

@@ -63,6 +63,64 @@ export function londonToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date())
 }
 
+const LONDON_CIVIL_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+})
+
+function londonParts(date: Date): Record<string, string> {
+  return Object.fromEntries(
+    LONDON_CIVIL_PARTS.formatToParts(date).map((part) => [part.type, part.value]),
+  )
+}
+
+/** The Europe/London offset in milliseconds at a given instant. */
+function londonOffsetMs(date: Date): number {
+  const parts = londonParts(date)
+  const asUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour) % 24,
+    Number(parts.minute),
+  )
+
+  return asUtc - Math.floor(date.getTime() / 60_000) * 60_000
+}
+
+/** An ISO instant as the `yyyy-mm-ddTHH:mm` a datetime control shows, in London. */
+export function instantToLondonInput(value: string | null | undefined): string {
+  if (!value) return ""
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+
+  const parts = londonParts(date)
+  const hour = String(Number(parts.hour) % 24).padStart(2, "0")
+
+  return `${parts.year}-${parts.month}-${parts.day}T${hour}:${parts.minute}`
+}
+
+/** A `yyyy-mm-ddTHH:mm` London civil time as a UTC ISO instant. */
+export function londonInputToInstant(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
+  if (!match) return ""
+
+  const [, year, month, day, hour, minute] = match
+  const guess = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute))
+  // Correct by the offset at the guess, then at the result, so a wall time on a
+  // DST boundary lands on the right side of the transition.
+  const corrected = guess - londonOffsetMs(new Date(guess))
+  const settled = guess - londonOffsetMs(new Date(corrected))
+
+  return new Date(settled).toISOString()
+}
+
 /** Whole days from today (London) to a civil date; null when it has no date. */
 export function daysLeft(value: string | null | undefined): number | null {
   if (!value) return null
