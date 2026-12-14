@@ -93,19 +93,35 @@ audit and auth index sets. The gaps are on the **admin console** reads, which
 list every record including drafts, deleted rows and unfiltered pages, so they do
 not match the partial-index predicates the public paths use.
 
-### Gaps
+### Gaps worth a migration
 
 | ID | Read | Gap (evidence) | Suggested index | What it helps |
 |---|---|---|---|---|
 | P1 | Media library, default list | `select(Media).where(deleted_at IS NULL).order_by(created_at DESC, id DESC)`, keyset cursor — `app/services/media.py:664-689`. Indexes on `media`: only `ix_media_uploader_user_id` and unique `(bucket, object_key)` (`docs/schema.md:353`, migration `:164`). No index backs the ordering, so each page sorts the live set. | `CREATE INDEX ix_media_live_created_at ON media (created_at DESC, id DESC) WHERE deleted_at IS NULL;` | Removes the sort from every page of the media library; keeps the keyset cursor O(log n). |
-| P2 | Search on media, enquiries, invites | `lower(col) LIKE '%…%'` — `app/services/media.py:641-642`, `app/services/enquiries.py:246-248`, `app/services/admin_invites.py:87-88`. No index can serve a leading wildcard. | `pg_trgm` GIN on the lowered columns (`original_filename`, `alt_text`, `enquiries.name/email/company`, `invites.name/email`), or accept as-is at current volume. | Turns a full scan per keystroke into an index lookup once the tables grow. Only worth it if search latency becomes visible. |
 | P3 | Enquiries, default view | `order_by(created_at DESC, id DESC)` with no status filter — `app/services/enquiries.py:343-360`. The only related index is `ix_enquiries_status_created_at (status, created_at DESC)` (`docs/schema.md:183`); a leading `status` means it cannot provide ordered output when the filter is absent. | `CREATE INDEX ix_enquiries_created_at ON enquiries (created_at DESC, id DESC);` | The unfiltered inbox — the default screen — stops sorting the whole table per page. |
 | P4 | Content index ordering (faqs, projects, proof items, services …) | `where(deleted_at IS NULL).order_by(published_sort_order, id)` — `app/services/admin_content.py:336-345`, order from `app/services/content_registry.py:205-209`. The matching indexes are **partial**: `WHERE published_version_id IS NOT NULL AND deleted_at IS NULL` (`docs/schema.md:243,527,578`). The admin list includes drafts, so its predicate does not imply the index predicate and Postgres cannot use it. | A non-partial `(published_sort_order, id) WHERE deleted_at IS NULL` per ordered collection, or restructure the predicate. | Admin index screens (FAQ, projects, proof) sort on a covering index instead of a seq scan + sort. |
 | P5 | Content index paging | Content list uses **OFFSET** (`decode_offset_cursor` → `.offset(offset).limit(limit+1)`, `app/services/admin_content.py:345-349`), unlike media/enquiries/audit which use keyset. | Keyset on `(published_sort_order, id)`, consistent with the other list routes. | OFFSET cost grows with page depth; keyset keeps deep pages flat. Pair with P4. |
-| P6 | Approvals — active and expiring | The service filters `revoked_at IS NULL` and, for expiry, `expires_on`. Indexes on `approvals`: only the two partial uniques `uq_approvals_active_project_version` / `uq_approvals_active_proof_item_version` (`docs/schema.md:105-106`). No `expires_on` index. | `CREATE INDEX ix_approvals_active_expiry ON approvals (expires_on) WHERE revoked_at IS NULL;` | The approvals screen and the dashboard's "expiring soon" block stop scanning the approval table. |
-| P7 | Audit activity counts | The dashboard activity block filters by `action` (`content.publish`, `content.draft`). Indexes on `audit_log`: `created_at`, `actor_user_id`, `(entity_type, entity_id)` (`docs/schema.md:126-128`) — no `action`. | `CREATE INDEX ix_audit_log_action_created_at ON audit_log (action, created_at DESC);` if the aggregate endpoint filters server-side. | The dashboard's publishes/edits counts use an index instead of filtering the whole audit window. |
-| P8 | Version lists | `order_by(created_at DESC, id DESC)`, keyset — `app/services/admin_content.py:892-910`. No index on the version tables' `created_at`. | `(created_at DESC, id DESC)` on each `*_versions` table. | Low priority; grows with edit history. |
 
+
+### Assessed and dropped (re-checked 2026-12-14)
+
+Only the four above are worth a migration. The rest were weighed and dropped:
+
+- **Search trigram** (former P2) — `lower(col) LIKE '%…%'` on media, enquiries and
+  invites. A `pg_trgm` GIN index helps only once search latency is visibly a
+  problem; at the current volume it is not worth the extra write cost. Revisit on
+  evidence, not speculatively.
+- **Approvals `expires_on`** (former P6) — the active filter is
+  `revoked_at IS NULL AND (expires_on >= today OR expires_on IS NULL)`. The `OR`
+  with a NULL branch is not sargable for a btree, so the proposed index would not
+  be read.
+- **Audit `action`** (former P7) — `list_audit_entries` has no `action` filter
+  (`app/services/audit.py:142`); the dashboard counts actions in the app
+  (`admin/lib/api/dashboard.ts:325`). An index on `action` would never be read.
+- **Version lists `created_at`** (former P8) — grows with edit history only and
+  stays small per record; not worth an index yet.
+
+---
 
 ## 3. Performance — dashboard aggregate endpoint
 
@@ -311,11 +327,11 @@ Editors, but that is convenience, not security.
 - One aggregate query per block, or one CTE batch; no per-record detail reads.
   Titles come from the latest version payload in the same query.
 - Target: p95 under 250 ms on the current data set.
-- Suggested indexes: content version pointers by collection, `approvals.expires_on`
-  where `revoked_at is null`, `enquiries.status`/`created_at`, `audit_log.created_at`
-  and `audit_log.action`. Cross-reference section 2: version pointers,
-  `enquiries.status`/`created_at` and `audit_log.created_at` **already exist**;
-  `approvals.expires_on` (P6) and `audit_log.action` (P7) do not.
+- Suggested indexes: the version pointers by collection,
+  `enquiries.status`/`created_at` and `audit_log.created_at` **already exist**. The
+  only new indexes this endpoint would want are the four in section 2 (media
+  ordering, the enquiries default order, the content ordering index and its keyset
+  paging).
 - Optional: `Cache-Control: private, max-age=30` is acceptable; `generated_at`
   tells the client how fresh the figures are. Do not cache across roles.
 
