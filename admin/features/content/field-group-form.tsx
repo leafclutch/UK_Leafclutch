@@ -159,7 +159,7 @@ export function FieldGroupForm({
                     />
 
                     {visualState === "dirty" ? (
-                      <p className="mt-1.5 animate-in text-[11px] font-medium tracking-wider text-warning uppercase duration-200 fade-in-0 slide-in-from-top-1">
+                      <p className="mt-1.5 animate-in text-sm font-medium tracking-wider text-warning uppercase duration-200 fade-in-0 slide-in-from-top-1">
                         Unsaved
                       </p>
                     ) : null}

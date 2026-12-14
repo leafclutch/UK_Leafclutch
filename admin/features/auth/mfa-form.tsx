@@ -66,14 +66,14 @@ export function MfaForm({
           className="flex items-center justify-center gap-2 text-xs font-medium"
         >
           <span aria-hidden="true" className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[11px] tabular-nums">
+            <span className="flex size-5 items-center justify-center rounded-full bg-muted text-sm tabular-nums">
               1
             </span>
             {firstStepLabel}
           </span>
           <span aria-hidden="true" className="h-px w-6 bg-border" />
           <span aria-hidden="true" className="flex items-center gap-1.5 text-primary">
-            <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground tabular-nums">
+            <span className="flex size-5 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground tabular-nums">
               2
             </span>
             Verification
