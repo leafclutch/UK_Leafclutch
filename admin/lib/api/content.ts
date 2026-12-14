@@ -10,7 +10,7 @@ import { formatUpdated } from "@/lib/time"
 import { SECTION_KEYS, type SectionKey } from "@/lib/types/content"
 import type { FormValue, FormValues } from "@/lib/types/forms"
 import { ApiError } from "./errors"
-import { assertId } from "./id"
+import { assertCollection, assertId } from "./id"
 import { authedRequest, listAllPages } from "./server"
 import type {
   Collection,
@@ -22,11 +22,18 @@ import type {
 
 const CONTENT_PATH = "/admin/content"
 
-/** A collection record path, with the id validated before interpolation. */
+/** The collection base path, with the collection validated before interpolation. */
+function contentBase(collection: Collection): string {
+  assertCollection(collection)
+
+  return `${CONTENT_PATH}/${collection}`
+}
+
+/** A collection record path, with the collection and the id validated first. */
 function contentPath(collection: Collection, id: string): string {
   assertId(id)
 
-  return `${CONTENT_PATH}/${collection}/${id}`
+  return `${contentBase(collection)}/${id}`
 }
 
 export type LoadedCollection = {
@@ -50,7 +57,7 @@ export function toRecord(item: ContentItemDetail): ContentRecord {
 }
 
 export async function listContent(collection: Collection): Promise<ContentItemSummary[]> {
-  return listAllPages<ContentItemSummary>(`${CONTENT_PATH}/${collection}`)
+  return listAllPages<ContentItemSummary>(contentBase(collection))
 }
 
 export async function readContent(collection: Collection, id: string): Promise<ContentItemDetail> {
@@ -223,7 +230,7 @@ export async function createContent(
   slug?: string,
   kind?: string,
 ): Promise<ContentItemDetail> {
-  return authedRequest<ContentItemDetail>(`${CONTENT_PATH}/${collection}`, {
+  return authedRequest<ContentItemDetail>(contentBase(collection), {
     method: "POST",
     body: {
       data: contentPayload(withProjectMediaOrder(collection, data)),
@@ -239,7 +246,7 @@ export async function deleteContent(collection: Collection, id: string): Promise
 
 /** Publish the collection order; positions follow the given id order. */
 export async function reorderContent(collection: Collection, ids: string[]): Promise<void> {
-  await authedRequest<void>(`${CONTENT_PATH}/${collection}/order`, {
+  await authedRequest<void>(`${contentBase(collection)}/order`, {
     method: "POST",
     body: { items: ids.map((id, position) => ({ id, position })) },
   })

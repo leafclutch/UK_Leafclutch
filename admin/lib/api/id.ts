@@ -14,3 +14,35 @@ export function assertId(id: string, message = "That record could not be found."
     throw new ApiError({ status: 400, code: "invalid_id", message })
   }
 }
+
+/**
+ * The collections the backend serves. Mirrors the generated `Collection` union;
+ * kept as a runtime list because the union is compile-time only.
+ */
+const COLLECTIONS = new Set([
+  "page-sections",
+  "services",
+  "service-categories",
+  "projects",
+  "proof-items",
+  "faqs",
+  "legal-pages",
+  "products",
+  "site-settings",
+])
+
+/**
+ * Reject an unknown collection before it is interpolated into a URL. Server
+ * actions take client-supplied arguments, so `collection: Collection` is a
+ * compile-time claim; `fetch` normalises `..`, so an unvalidated value could
+ * retarget the request at another admin endpoint.
+ */
+export function assertCollection(collection: string): void {
+  if (!COLLECTIONS.has(collection)) {
+    throw new ApiError({
+      status: 400,
+      code: "invalid_collection",
+      message: "Unknown collection.",
+    })
+  }
+}
