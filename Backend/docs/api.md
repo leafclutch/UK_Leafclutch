@@ -12,7 +12,7 @@ Status: draft for review, 28 November 2026.
 - The browser calls the Next.js origin. A server-side Next.js BFF handles Supabase sign-in, TOTP, invite acceptance, password reset and its own HttpOnly session cookie, then calls FastAPI with `Authorization: Bearer <access token>`. The frontend BFF uses server-only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `API_ORIGIN` plus the shared `BFF_SHARED_SECRET`; the browser never receives a Supabase key, a database credential or the backend's `SUPABASE_SECRET_KEY`. These BFF values are not backend environment variables and there is no `NEXT_PUBLIC_` Supabase key. `docs/deployment.md` §4.4 is the BFF handoff: environment, cookie ownership, Bearer pass-through, error handling, redirect routes and link redaction.
 - Public endpoints return published content only. Authenticated endpoints require a valid Supabase Bearer token; admin endpoints also require `aal2` and a server-side role check. Enquiries are Admin-only.
 - Auth is Supabase Auth: the BFF owns its HttpOnly session cookie; FastAPI accepts only Bearer JWTs. Supabase's session settings are recorded in `docs/deployment.md`; the configured timebox is effective at refresh plus up to one JWT lifetime, and FastAPI enforces the hard 12-hour idle boundary from `last_seen_at`.
-- Requests from the BFF that record an auth event FastAPI did not observe carry `X-BFF-Secret`. No CSRF header or CSRF endpoint exists on FastAPI; the BFF protects its own same-origin form posts.
+- Requests from the BFF that record an auth event FastAPI did not observe carry `X-BFF-Secret`. The BFF also sends `X-BFF-Secret` and a validated `X-Client-IP` on `POST /public/enquiries`; no other public route accepts either header. No CSRF header or CSRF endpoint exists on FastAPI; the BFF protects its own same-origin form posts.
 - Every response carries `X-Request-ID`. Logs and Sentry use it; errors return it. FastAPI writes one completion line per request with the request id, method, path without a query string, status code and duration. Bodies, query strings, headers, email addresses, tokens and secrets are never logged; `/api/v1/auth/invites/{token}` is logged as `{token}`. Unhandled errors log only the request id and exception type.
 - Additive changes are preferred. A removed or renamed field, changed type, or changed auth requirement is a breaking change and needs a new version. No `Idempotency-Key` store exists in Phase 1; publish and approval are guarded by state and unique constraints, and the enquiry form disables double-submit. Add an idempotency table if duplicate enquiries appear.
 - Draft writes use optimistic concurrency: when a draft exists, send `If-Match: "<draft_version_id>"` or `expected_version_id` in the body; for a first draft, omit both. A stale write returns `409 version_conflict`.
@@ -74,6 +74,7 @@ All errors use one shape:
 | ---- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | 400  | `malformed_request`      | Unparseable body or wrong content type.                                                                        |
 | 400  | `turnstile_failed`       | The Cloudflare Turnstile token was missing, invalid or expired.                                                |
+| 400  | `invalid_client_ip`      | The BFF's `X-Client-IP` is missing, not an IPv4/IPv6 address, or longer than 64 characters.                    |
 | 401  | `invalid_token`          | Missing, malformed, wrongly issued or expired Supabase access token.                                           |
 | 401  | `session_idle`           | The profile's `last_seen_at` is absent or older than 12 hours.                                                 |
 | 401  | `unauthorized`           | Bad BFF shared secret or another authentication failure without a more specific code.                          |
@@ -147,8 +148,9 @@ Sign-in, TOTP verification, sign-out, password reset, cookie handling and CSRF p
 
 `GET /public/legal/{key}` accepts `privacy|cookies|terms|accessibility`, returns the published, approved version, and `404`s for an unknown key, an unpublished key, a soft-deleted page or a published pointer without staff approval. `body` is Markdown (CommonMark).
 
-Public media references use:
+The public SEO object is `PublicSEODefaults`: the admin fields plus `default_social_image_url`, a ready-to-use absolute URL derived server-side from the referenced public media. `meta_title`, `meta_description`, `default_social_image_media_id` and `default_social_image_url` are all present on `/public/site`, `/public/landing` and `/public/legal/{key}`. When the image is missing, private or soft-deleted, both `default_social_image_media_id` and `default_social_image_url` are `null`. When `SUPABASE_URL` is unset the URL is `null` rather than a relative path, because a relative value is not a valid Open Graph URL. The URL is public-only and is never accepted on an admin write; the admin shape stays `SEODefaults` with the media id only.
 
+Public media references use:
 ```json
 {
   "id": "uuid",
@@ -165,7 +167,9 @@ Only public, non-deleted media appears. Private evidence never appears in public
 
 | Method | Path                         | Auth | Success                       | Notes                                                                 |
 | ------ | ---------------------------- | ---- | ----------------------------- | --------------------------------------------------------------------- |
-| POST   | `/api/v1/public/enquiries` | None | `201 {"status":"received"}` | Stores before email; outbox enqueues confirmation and internal alert. |
+| POST   | `/api/v1/public/enquiries` | BFF secret + visitor IP header | `201 {"status":"received"}` | Stores before email; outbox enqueues confirmation and internal alert. |
+
+Only the Next.js BFF calls this route. It sends `X-BFF-Secret` (compared in constant time) and `X-Client-IP`, the visitor's canonical IPv4 or IPv6 address, which the BFF reads from Cloudflare's `CF-Connecting-IP` at its own edge. FastAPI never trusts `CF-Connecting-IP` on the browser-facing request and ignores the socket peer, which is the BFF. A missing or wrong secret is `401 unauthorized`; a missing, non-IP or over-64-character `X-Client-IP` is `400 invalid_client_ip`; an unset `BFF_SHARED_SECRET` is `503 dependency_unavailable` (fail closed). The IP is used for the limiter only and is never stored, logged, audited or put in an email.
 
 Request:
 
@@ -190,11 +194,11 @@ Rules:
 - `service_id` must be a published service; the server snapshots `service_label` so later changes do not rewrite the enquiry. An unknown, unpublished or soft-deleted id returns `422 validation_error` on the `service_id` field.
 - `consent_notice_version_id` must be the currently published privacy legal-page version. If no privacy notice is published, return `409 privacy_unavailable`; if the submitted version is stale, return `409 privacy_notice_changed` with `details.current_version_id` so the form can reload. The server stores the version label snapshot.
 - The honeypot must be empty. A filled honeypot gets a generic success response without storage; do not reveal the trap.
-- Turnstile is verified server-side. A failed token returns `400 turnstile_failed` with a generic message. A Turnstile outage, invalid JSON or a response that is not a JSON object returns `503 dependency_unavailable` with `details.fallback_email`; unverified personal data is never accepted.
+- Turnstile is verified server-side. A failed token returns `400 turnstile_failed` with a generic message. An invalid or missing secret, an internal error, an outage, invalid JSON or a response that is not a JSON object returns `503 dependency_unavailable` with `details.fallback_email`; unverified personal data is never accepted.
 - The enquiry is committed before any email is attempted. The outbox sends a visitor confirmation and an internal alert. The internal alert contains the name, service, reference and admin link, never the full message or the raw email address.
 - If persistence or the outbox enqueue fails, return `503 dependency_unavailable` with `details.fallback_email`; the enquiry and its outbox rows roll back together, so no unsent enquiry is left behind. The response remains success only when the enquiry and enqueue transaction completed.
-- No IP address or user agent is stored on the enquiry. The IP window uses short-lived in-process counters that are never persisted.
-- Enforced limits: 3 submissions per 10 minutes per IP and 10 per day per hashed email. `429` includes `Retry-After` and `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The Phase 1 boundary is Cloudflare edge limiting plus exactly one API worker (decision **D-RATE-LIMIT** is closed; `docs/design.md` §10). FastAPI keeps an in-process fixed-window limiter as a backstop inside that single worker: counters are per process, cleared on restart and not shared. Do not run a second worker; scaling out requires a durable store and a contract change.
+- No IP address or user agent is stored on the enquiry. The visitor IP header is used for the short-lived in-process limiter and is never persisted.
+- Enforced limits: 3 submissions per 10 minutes per visitor IP and 10 per day per hashed email. `429` includes `Retry-After` and `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The Phase 1 boundary is Cloudflare edge limiting plus exactly one API worker (decision **D-RATE-LIMIT** is closed; `docs/design.md` §10). FastAPI keeps an in-process fixed-window limiter as a backstop inside that single worker: counters are per process, cleared on restart and not shared. Do not run a second worker; scaling out requires a durable store and a contract change. The trust boundary is recorded in [`adr/0010-bff-client-ip-trust.md`](adr/0010-bff-client-ip-trust.md).
 
 ### 4.5 Admin content
 
@@ -395,7 +399,38 @@ All routes require a Bearer token, `aal2` and the Admin role.
 
 Resending an unexpired invite rotates its token (only the hash is stored) and keeps its original expiry, so the seven-day window is never extended. An expired invite is revoked and replaced by a new seven-day invite. Both paths queue a fresh Resend message and audit `auth.invite`, and neither returns the token.
 
-### 4.11 Admin audit
+### 4.11 Admin dashboard
+
+| Method | Path                       | Role         | Success                | Notes                                                                                                                                          |
+| ------ | -------------------------- | ------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/admin/dashboard` | Editor/Admin | `200 DashboardSummary` | One aggregate overview read. Query `window_days` is an integer from 1 to 365 (default 30) and applies only to `activity`. `no-store`, `noindex`, `X-Request-ID`. |
+
+`GET /api/v1/admin/dashboard` requires `aal2` and a staff role through `require_staff`: a verified Supabase Bearer JWT via JWKS, `public.users` loaded by `sub`, disabled profiles rejected, the 12-hour idle check, `aal2`, and role `Admin` or `Editor` from `public.users` only. No query parameter or header changes the role. An invalid or missing token is `401 invalid_token`, an idle session is `401 session_idle`, and an `aal1` token is `403 mfa_required`. `window_days` outside 1–365 returns `422 validation_error` with a `window_days` field error.
+
+The top-level response is `{generated_at, window_days, content, approvals, media, enquiries, staff, activity, recent_activity}`. `generated_at` is UTC ISO-8601 with `Z`; `window_days` echoes the validated query value. All models are Pydantic `extra="forbid"` with `snake_case` fields. An Admin receives every block. An Editor receives `content`, `approvals` and `media`, with `enquiries`, `staff`, `activity` and `recent_activity` present as JSON `null`; the service runs no Admin-only query for an Editor, so the nulls are a server-side guarantee, not filtering. Responses carry `Cache-Control: no-store`, `X-Robots-Tag: noindex` and `X-Request-ID`.
+
+`content` is `{pipeline, by_section, review_queue}` over the seven reviewed collections: `page-sections`, `services`, `service-categories`, `projects`, `proof-items`, `faqs` and `legal-pages`. `products` and `site-settings` are excluded, and every count excludes rows with `deleted_at IS NOT NULL`.
+
+- `pipeline` is `{draft, in_review, unpublished_changes, published, total}` with exclusive buckets: `draft` is `published_version_id IS NULL AND draft_state = 'draft'`; `in_review` is `published_version_id IS NULL AND draft_state = 'in_review'`; `unpublished_changes` is `published_version_id IS NOT NULL AND draft_version_id IS DISTINCT FROM published_version_id`; `published` is `published_version_id IS NOT NULL AND draft_version_id IS NOT DISTINCT FROM published_version_id`; `total` is their sum. Non-published is `draft + in_review + unpublished_changes` (not the published bucket).
+- `by_section` is always six zero-filled rows in this exact order: `sections` / Page sections / Page section / `/sections` (`page-sections`); `services` / Services / Service / `/services` (`services` plus `service-categories`); `projects` / Projects / Project / `/projects` (`projects`); `proof-items` / Proof items / Proof item / `/proof-items` (`proof-items`); `faqs` / FAQs / FAQ / `/faqs` (`faqs`); `legal-pages` / Legal pages / Legal page / `/legal-pages` (`legal-pages`). Each row is `{id, label, section, href, total, to_review}`: `total` is non-deleted records in the group and `to_review` is non-published records in the group. The services row sums services and service-categories.
+- `review_queue` is `{total, items}`. `total` is the full non-published count across the seven collections, not capped. `items` is the newest 50 non-published records ordered by identity `updated_at DESC, id DESC`. Each item is `{id, title, collection, href, status, section, owner, updated_at}`: `collection` is the database collection key, `href` is the section href, `status` is identity `draft_state` (`draft` or `in_review`), `section` is the singular screen label, `owner` is `users.name` resolved from identity `updated_by_user_id` or `null` when absent, and `updated_at` is identity `updated_at` in ISO-8601 UTC. Titles resolve from `draft_version_id`, falling back to `published_version_id`: page-sections use the fixed map `hero` Hero, `proof_figures` Proof figures, `services` Services, `not_sure` Not sure, `featured_work` Featured work, `how_we_work` How we work, `about` About, `testimonials` Testimonials, `faqs` FAQs, `contact` Contact; services use `service_versions.title`; service-categories use `service_category_versions.name`; projects use `project_versions.title`; proof-items use the humanised `proof_items.kind` (Figure, Testimonial, Logo); faqs use `faq_versions.question`; legal-pages use `legal_page_versions.title`. When both version pointers are null, services, service-categories and projects fall back to their identity `slug`, and legal-pages fall back to `page_key` (the seeded legal-page identities have both pointers null and still appear as non-published records titled by `page_key`); page-sections and proof-items already derive titles from `section_key`/`kind` without a version; faqs have no non-version identifier, so a versionless FAQ returns an empty title (the application always creates a draft FAQ version at creation). A service-category item keeps collection `service-categories`, section `Service` and href `/services`. Live records with unpublished changes are included, while published-clean and soft-deleted records are excluded.
+
+`approvals` is `{active, next_expiry, expiring}` using the Europe/London civil date (`london_today`, the same rule as the approvals API). `active` counts approvals where `revoked_at IS NULL`, `approved_on <= today`, and `expires_on IS NULL OR expires_on >= today`; future-dated approvals and revoked approvals are excluded. `next_expiry` is the minimum non-null `expires_on` over active rows, or `null` when none. `expiring` is uncapped and contains active rows with `expires_on` from today through today + 14 days inclusive, ordered `days_left ASC, id ASC`; each item is `{id, record_title, record_kind, href, expires_on, days_left}`. `record_kind` is `Project approval` for a project version or `Proof approval` for a proof-item version; there is no `Client approval` kind. `record_title` is `project_versions.title` for the approved project version or the humanised proof kind (Figure, Testimonial, Logo); `href` is `/projects/{project_id}` or `/proof-items/{proof_item_id}` resolved through `project_versions.project_id` or `proof_item_versions.proof_item_id`; `days_left = (expires_on - london_today()).days`.
+
+`media` is `{total, private}` over non-deleted media rows, where `private` counts those with `visibility = 'private'`.
+
+Admin-only blocks:
+
+- `enquiries` is `{total, new, in_progress, closed, oldest_unanswered_days}`. Counts use the status CHECK values `New`, `In progress` and `Closed`; `total` is their sum. `oldest_unanswered_days` is `floor(now - min(created_at))` in whole days over `status = 'New'` using UTC now, or `null` when there is no New enquiry. It never returns a name, email, company, service label, message or note body.
+- `staff` is `{active, mfa_enrolled, pending_invites}`. `active` counts `users` rows with `disabled_at IS NULL`; `mfa_enrolled` counts active rows with `mfa_enrolled_at IS NOT NULL`. `pending_invites` is every invite with `accepted_at IS NULL`, `revoked_at IS NULL` and `expires_at > now`, ordered `created_at DESC, id DESC`, with no cap or cursor; each item is `{id, name, email, role, expires_at}`. Invite email is allowed here because it is Admin-only and matches the existing Admin invites endpoint; it is never logged or audited.
+- `activity` is `{publishes, edits, contributors, last_change_at}` over `audit_log.created_at >= now - window_days days` and up to now. `publishes` counts `content.publish` and `content.rollback`; `edits` counts `content.create` and `content.draft`; `contributors` counts distinct non-null `actor_user_id` over `content.*` actions in the window; `last_change_at` is the maximum `created_at` over `content.*` actions in the window or `null` when none. `content.submit`, `content.order`, `content.unpublish` and `content.delete` do not increment `publishes` or `edits`, but they do count toward `contributors` and can set `last_change_at`.
+- `recent_activity` is the latest five `audit_log` rows with `created_at >= audit_cutoff(now)` (the existing 12-month retention window), ordered `created_at DESC, id DESC`, with any action. Each item is `{id, summary, actor, created_at}`: `summary` is `audit_log.summary`, `actor` is `users.name` via `actor_user_id` or `null` when none, and `created_at` is ISO-8601 UTC. It never returns `changes`, `ip_address`, `user_agent`, message bodies or tokens.
+
+Privacy: invite emails and audit summaries/actors appear only in Admin-only blocks and match the existing Admin invites and audit endpoints. The response never includes enquiry contents or contacts, storage keys, object paths or media URLs, or audit `changes`, IP addresses or user agents. Query results are never logged. The service executes a fixed set of aggregate queries independent of row count (one union aggregate for content counts, one joined limit-50 query per reviewed collection for the review queue merged to 50, and one query each for approvals, media, enquiries, staff counts, pending invites, activity and recent activity); Admin-only queries are skipped for Editors.
+
+See [dashboard-endpoint.md](dashboard-endpoint.md) for the standalone field-by-field reference and illustrative Admin and Editor response bodies.
+
+### 4.12 Admin audit
 
 | Method | Path                    | Role  | Success                      | Notes                                                                                                  |
 | ------ | ----------------------- | ----- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -422,7 +457,7 @@ The BFF writes `auth.sign_out` when it clears the Supabase session and self-serv
 
 `summary` and `changes` carry metadata only. They never contain enquiry contents, note bodies, raw email addresses, password hashes, TOTP secrets, tokens or recovery codes.
 
-### 4.12 Preview
+### 4.13 Preview
 
 | Method | Path                                        | Role         | Success                   | Notes                                                                 |
 | ------ | ------------------------------------------- | ------------ | ------------------------- | --------------------------------------------------------------------- |
@@ -517,7 +552,7 @@ Retry-After: 300
 
 ```json
 {
-  "seo": {"meta_title": "...", "meta_description": "...", "default_social_image_media_id": null},
+  "seo": {"meta_title": "...", "meta_description": "...", "default_social_image_media_id": "uuid-or-null", "default_social_image_url": "https://<project>.supabase.co/storage/v1/object/public/site-media/sample/social.png"},
   "sections": [
     {"key": "hero", "position": 1, "payload": {"section_key": "hero", "headline": "...", "introduction": "..."}}
   ],
@@ -532,6 +567,8 @@ Retry-After: 300
 }
 ```
 
+The SEO block on the landing, site and legal reads returns the absolute `default_social_image_url` whenever the referenced media is live and public and `SUPABASE_URL` is configured; it returns `null` otherwise. The frontend can use it directly as `og:image` without rebuilding a Storage path.
+
 ## 7. Open items and limitations
 
 - **D-3:** the `products` entity exists, but no product is published until the decision is confirmed.
@@ -539,6 +576,6 @@ Retry-After: 300
 - **Rate limiting:** D-RATE-LIMIT is closed. Phase 1 runs Cloudflare edge rate-limit rules in front of exactly one API worker. The public enquiry limiter is an in-process fixed window behind a `RateLimiter` protocol and the only FastAPI source of `429`; it is per process, cleared on restart and not shared. `POST /auth/audit` and admin mutations are not rate-limited by FastAPI. No enquiry IP is persisted. Adding a durable store or a second API worker is a later change and needs a contract update.
 - **Idempotency:** no general key store in Phase 1. If duplicate enquiries become a real problem, add a small `idempotency_keys` table rather than pretending the API is idempotent.
 - **Google Workspace sign-in:** deferred (PRD Should, if approved); Supabase Auth email/password plus TOTP is the Phase 1 path. An SSO provider can be added in Supabase without changing the FastAPI contract.
-- **Admin content payloads:** the version `data` shapes are the `CollectionData` discriminated union in `openapi.yaml`, mirrored by `app/schemas/admin_content.py`. `tests/test_openapi_contract.py` checks the union, envelopes, discriminators, security, admin annotations, auth/enquiry operations and tags/responses.
+- **Admin content payloads:** the version `data` shapes are the `CollectionData` discriminated union in `openapi.yaml`, mirrored by `app/features/content/schemas.py`. `tests/test_openapi_contract.py` checks the union, envelopes, discriminators, security, admin annotations, auth/enquiry operations and tags/responses.
 - **Frontend client:** the frontend team consumes `openapi.yaml`; client generation is outside this backend contract.
 - **Postman:** generate a collection from `openapi.yaml` when runnable examples are needed; do not hand-maintain a second contract.
