@@ -32,7 +32,7 @@ describe("DatePicker", () => {
     await userEvent.click(screen.getByRole("button", { name: "Received from" }))
     // December 2026 is the month of the stored value, so day 15 is on screen.
     // react-day-picker names each day with its full date.
-    await userEvent.click(await screen.findByRole("button", { name: "Tuesday, 15 December 2026" }))
+    await userEvent.click(await screen.findByRole("button", { name: /15 December 2026/ }))
 
     expect(onChange).toHaveBeenCalledWith("2026-12-15")
   })
