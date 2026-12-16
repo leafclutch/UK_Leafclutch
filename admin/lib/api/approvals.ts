@@ -32,7 +32,7 @@ export async function listApprovals(
 ): Promise<Approval[]> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(APPROVALS_TAG)
 
   return listAllPages<Approval>(APPROVALS_PATH, status ? { status } : {})
@@ -76,7 +76,7 @@ function titleFor(collection: (typeof TARGET_COLLECTIONS)[number], values: FormV
  */
 export async function loadApprovalTargets(): Promise<ApprovalTarget[]> {
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(APPROVALS_TAG)
   cacheTag(contentTag("projects"))
   cacheTag(contentTag("proof-items"))

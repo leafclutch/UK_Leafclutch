@@ -84,7 +84,7 @@ export async function loadCollection(collection: Collection): Promise<LoadedColl
   // Private cache: keyed to the session cookie, and reused by the client router
   // for the stale window so revisiting the screen skips the server round trip.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(contentTag(collection))
 
   const summaries = await listContent(collection)
@@ -104,7 +104,7 @@ export type LoadedSingleton = {
 /** Read a singleton collection such as `site-settings` (one fixed record). */
 export async function loadSingleton(collection: Collection): Promise<LoadedSingleton> {
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(contentTag(collection))
 
   const items = await listContent(collection)
@@ -145,7 +145,7 @@ export type LoadedSection = {
  */
 export async function loadSections(): Promise<Record<SectionKey, LoadedSection>> {
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(contentTag("page-sections"))
 
   const summaries = await listContent("page-sections")

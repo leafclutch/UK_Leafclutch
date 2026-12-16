@@ -32,7 +32,7 @@ export async function listAuditPage(
 ): Promise<CursorPage<AuditEntry>> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
 
   return fetchPage<AuditEntry>(AUDIT_PATH, auditParams(query), cursor)
 }

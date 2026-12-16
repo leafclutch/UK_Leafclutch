@@ -34,7 +34,7 @@ function invitePath(id: string): string {
 export async function listUsers(): Promise<AdminUser[]> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(USERS_TAG)
 
   return listAllPages<AdminUser>(USERS_PATH)
@@ -48,7 +48,7 @@ const INVITE_STATUSES: readonly InviteStatus[] = ["pending", "accepted", "expire
 
 export async function listInvites(): Promise<AdminInviteWithStatus[]> {
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(USERS_TAG)
 
   // The response has no status field, so list each derived status and tag its

@@ -29,7 +29,7 @@ function mediaPath(id: string): string {
 export async function listMedia(): Promise<Media[]> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(MEDIA_TAG)
 
   return listAllPages<Media>(MEDIA_PATH)
@@ -41,7 +41,7 @@ export async function listMediaPage(
   cursor: string | null = null,
 ): Promise<CursorPage<Media>> {
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(MEDIA_TAG)
 
   return fetchPage<Media>(MEDIA_PATH, { q: filters.q, visibility: filters.visibility }, cursor)

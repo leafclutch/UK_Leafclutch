@@ -16,6 +16,7 @@ import { listMedia } from "./media"
 import { listInvites, listUsers } from "./users"
 import type { Collection } from "./types"
 
+
 export type ReviewItem = {
   id: string
   title: string
@@ -368,7 +369,7 @@ function activityFrom(
 export async function loadDashboard({ isAdmin }: { isAdmin: boolean }): Promise<DashboardData> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
 
   const since = new Date()
   since.setDate(since.getDate() - 30)

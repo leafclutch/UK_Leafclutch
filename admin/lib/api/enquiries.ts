@@ -41,7 +41,7 @@ export async function listEnquiryPage(
 ): Promise<CursorPage<EnquiryDetail>> {
   // Private cache: session-scoped, reused by the client router for the stale window.
   "use cache: private"
-  cacheLife({ stale: 60 })
+  cacheLife({ stale: 300 })
   cacheTag(ENQUIRIES_TAG)
 
   const params: Record<string, string | undefined> = {
