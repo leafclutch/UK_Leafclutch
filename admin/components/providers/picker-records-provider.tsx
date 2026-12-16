@@ -27,18 +27,20 @@ export function PickerRecordsProvider({
   records,
   children,
 }: {
-  records: PickerRecords
+  /** Server-seeded records for the first paint; omit to fetch them client-side. */
+  records?: PickerRecords
   children: ReactNode
 }) {
   const { data } = useQuery({
     queryKey: queryKeys.pickers.all,
     queryFn: async () => unwrapResult(await loadPickerRecordsAction()),
+    // `undefined` leaves the query to fetch on mount; a seed is used as-is.
     initialData: records,
     staleTime: 5 * 60_000,
   })
 
   return (
-    <PickerRecordsContext.Provider value={data ?? records}>
+    <PickerRecordsContext.Provider value={data ?? records ?? EMPTY}>
       {children}
     </PickerRecordsContext.Provider>
   )

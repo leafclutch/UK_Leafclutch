@@ -2,8 +2,7 @@ import "server-only"
 
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { connection } from "next/server"
-import { cache } from "react"
+import { cacheLife } from "next/cache"
 import { ApiError, isApiError } from "@/lib/api/errors"
 import { apiRequest } from "@/lib/api/http"
 import type { AuthSessionResponse } from "@/lib/api/types"
@@ -139,16 +138,17 @@ function isSessionFailure(value: SessionUser | SessionFailure): value is Session
 }
 
 /**
- * Resolve the signed-in staff user for a page, redirecting to sign-in when the
- * session has ended or needs MFA.
+ * Resolve the signed-in staff user for a page or action, redirecting to sign-in
+ * when the session has ended or needs MFA.
  *
- * `cache` dedupes the call within one render, so a layout and a page guard do
- * not produce two requests. The backend remains the authority on role.
+ * `use cache: private` keeps the resolved user in the browser for the session
+ * and lets the framework prefetch it into the per-session App Shell, so a
+ * revisit does not re-read `/auth/me`. Redirects on a cache miss throw, so only
+ * a resolved user is cached; the backend still authorises every write.
  */
-export const requireSessionUser = cache(async (): Promise<SessionUser> => {
-  // The Supabase client reads the clock, which Cache Components forbids while
-  // prerendering. Mark this render as request-time before any token work.
-  await connection()
+export async function requireSessionUser(): Promise<SessionUser> {
+  "use cache: private"
+  cacheLife({ stale: 300 })
 
   const result = await resolveSessionUser()
 
@@ -161,7 +161,7 @@ export const requireSessionUser = cache(async (): Promise<SessionUser> => {
   }
 
   return result
-})
+}
 
 /**
  * The same guard for a JSON route handler: throw an `ApiError` (401/403)

@@ -5,7 +5,6 @@ import { AppSidebar } from "@/components/layout/app-sidebar"
 import { AppTopbar } from "@/components/layout/app-topbar"
 import { PageTransition } from "@/components/shared/page-transition"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { loadPickerRecords } from "@/lib/api/pickers"
 import { requireSessionUser } from "@/lib/auth/server"
 
 export const metadata: Metadata = {
@@ -18,15 +17,15 @@ export const metadata: Metadata = {
 export const instant = false
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  // Check the session first: `GET /auth/me` enforces the idle boundary, refreshes
-  // the idle timer and redirects to sign-in on a 401. Doing the picker read in
-  // parallel let its 401 reject first and surface as a 500 instead.
+  // The session read is a `use cache: private` entry, so it rides the
+  // per-session App Shell and is served from the browser on revisits. The
+  // cross-screen picker records load client-side (PickerRecordsProvider), so
+  // they never block the shell.
   const user = await requireSessionUser()
-  const pickerRecords = await loadPickerRecords()
 
   return (
     <SessionProvider user={user}>
-      <PickerRecordsProvider records={pickerRecords}>
+      <PickerRecordsProvider>
         <SidebarProvider>
           <AppSidebar />
           <SidebarInset>

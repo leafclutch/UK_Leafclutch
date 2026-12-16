@@ -17,17 +17,6 @@ export default function DashboardLoading() {
       />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-6 lg:grid-cols-12 lg:gap-4">
-        <div className="md:col-span-6 lg:col-span-12">
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-card p-2 shadow-card sm:grid-cols-4">
-            {listRows.slice(0, 4).map((row) => (
-              <div key={row} className="flex items-center gap-2.5 px-3 py-2.5">
-                <Skeleton className="size-8 shrink-0 rounded-lg" />
-                <Skeleton className="h-4 w-24 max-w-full" />
-              </div>
-            ))}
-          </div>
-        </div>
-
         <section
           aria-label="Awaiting review"
           className="flex h-[440px] flex-col overflow-hidden rounded-2xl bg-card shadow-card md:col-span-6 lg:col-span-8 lg:h-[480px]"

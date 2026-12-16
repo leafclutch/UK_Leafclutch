@@ -30,7 +30,9 @@ async function recordsOf(collection: Collection): Promise<LoadedRecord[]> {
  */
 export async function loadPickerRecords(): Promise<PickerRecords> {
   "use cache: private"
-  cacheLife({ stale: 60 })
+  // Dedup only, refreshed by the tags below; an Infinity stale keeps this read
+  // from lowering the route's client cache window.
+  cacheLife({ stale: Infinity })
   // Refresh when any collection a picker reads is written, or when media changes.
   for (const collection of ["services", "service-categories", "projects", "proof-items"] as const) {
     cacheTag(contentTag(collection))
