@@ -287,6 +287,73 @@ export function LoadingCollection({
   )
 }
 
+/** Record editor route: back link, state badge, actions and the version-history panel at wide widths. */
+export function LoadingRecordEditor({
+  title,
+  description,
+  groups = 3,
+}: {
+  title: string
+  description: string
+  groups?: number
+}) {
+  return (
+    <LoadingPage
+      label={`Loading ${title.toLowerCase()}…`}
+      className="min-[1400px]:h-full min-[1400px]:min-h-0 min-[1400px]:overflow-hidden"
+    >
+      <Skeleton className="mb-4 h-4 w-32 rounded-full" />
+
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-primary sm:text-4xl">
+              {title}
+            </h1>
+            <Skeleton className="h-7 w-20 rounded-full" />
+          </div>
+          <p className="mt-2 max-w-[62ch] text-base text-pretty text-muted-foreground">
+            {description}
+          </p>
+          <Skeleton className="mt-2 h-4 w-56 rounded-full" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-11 w-32 rounded-full" />
+          <Skeleton className="h-11 w-32 rounded-full" />
+          <Skeleton className="size-11 rounded-full" />
+        </div>
+      </div>
+
+      <div className="mt-6 grid min-h-0 gap-6 min-[1400px]:min-h-0 min-[1400px]:flex-1 min-[1400px]:grid-cols-[300px_minmax(0,1fr)] min-[1400px]:items-stretch min-[1400px]:gap-8">
+        <aside
+          aria-label="Version history"
+          className="hidden min-h-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-card min-[1400px]:flex min-[1400px]:h-full"
+        >
+          <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
+            <div className="min-w-0">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="mt-2 h-4 w-24" />
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <Skeleton className="size-9 rounded-full" />
+              <Skeleton className="size-9 rounded-full" />
+            </div>
+          </div>
+          <div className="divide-y divide-border/60 px-3 pb-2">
+            {Array.from({ length: 4 }).map((_, row) => (
+              <div key={row} className="flex flex-col gap-1.5 px-2 py-3">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-40 max-w-full" />
+              </div>
+            ))}
+          </div>
+        </aside>
+        <LoadingForm groups={groups} />
+      </div>
+    </LoadingPage>
+  )
+}
+
 /** Vertical tab rail + form used by Settings and Page sections. */
 export function LoadingEditor({
   title,
