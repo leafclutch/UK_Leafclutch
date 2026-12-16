@@ -1,6 +1,7 @@
 import { Activity } from "lucide-react"
 import Link from "next/link"
 
+import { buttonVariants } from "@/components/ui/button"
 import { BentoTile } from "@/features/dashboard/bento-tile"
 import type { ActivityOverview } from "@/lib/api/dashboard"
 import { cn } from "@/lib/utils"
@@ -26,7 +27,10 @@ export function ActivitySummary({ activity }: { activity: ActivityOverview }) {
       action={
         <Link
           href="/audit"
-          className="rounded-full text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+          )}
         >
           Audit
         </Link>

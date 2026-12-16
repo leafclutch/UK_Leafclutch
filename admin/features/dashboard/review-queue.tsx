@@ -8,7 +8,7 @@ import { useState } from "react"
 import { AnimatedList } from "@/components/shared/animated-list"
 import { EmptyState } from "@/components/shared/empty-state"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -163,7 +163,10 @@ export function ReviewQueue({ items }: { items: ReviewItem[] }) {
                       <TableCell className="pr-5 text-right">
                         <Link
                           href={item.href}
-                          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                          className={cn(
+                            buttonVariants({ variant: "ghost", size: "sm" }),
+                            "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+                          )}
                         >
                           Open
                           <ArrowRight aria-hidden="true" className="size-4" />

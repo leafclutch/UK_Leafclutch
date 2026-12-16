@@ -9,6 +9,7 @@ import publishedImage from "@/components/icons/dashboard_published.webp"
 import unpublishedImage from "@/components/icons/dashboard_unpublished.webp"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -204,7 +205,10 @@ export default async function DashboardPage() {
             action={
               <Link
                 href="/audit"
-                className="rounded-full text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "sm" }),
+                  "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+                )}
               >
                 Audit log
               </Link>

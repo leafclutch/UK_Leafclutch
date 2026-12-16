@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react"
 import Link from "next/link"
 
+import { buttonVariants } from "@/components/ui/button"
 import { BentoTile } from "@/features/dashboard/bento-tile"
 import { Meter, meterFill } from "@/features/dashboard/meter"
 import type { EnquiryOverview } from "@/lib/api/dashboard"
@@ -29,7 +30,10 @@ export function EnquirySummary({ enquiries }: { enquiries: EnquiryOverview }) {
       action={
         <Link
           href="/enquiries"
-          className="rounded-full text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+          )}
         >
           Open
         </Link>

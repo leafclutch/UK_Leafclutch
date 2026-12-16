@@ -4,11 +4,12 @@ import { Users } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { BentoTile } from "@/features/dashboard/bento-tile"
 import { useActionToast } from "@/hooks/use-action-toast"
 import { resendInviteAction } from "@/lib/actions/users"
 import type { StaffOverview } from "@/lib/api/dashboard"
+import { cn } from "@/lib/utils"
 
 /** Staff headcount, two-step coverage and the invites still waiting to be accepted. */
 export function StaffSummary({ staff }: { staff: StaffOverview }) {
@@ -39,7 +40,10 @@ export function StaffSummary({ staff }: { staff: StaffOverview }) {
       action={
         <Link
           href="/users"
-          className="rounded-full text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+          )}
         >
           Manage
         </Link>
