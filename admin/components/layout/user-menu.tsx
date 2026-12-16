@@ -1,7 +1,7 @@
 "use client"
 
 import { ChevronDown, Keyboard, LoaderCircle, LogOut } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useState } from "react"
 import { useSession } from "@/components/providers/session-provider"
 import { PersonAvatar } from "@/components/shared/person-avatar"
@@ -17,9 +17,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useActionToast } from "@/hooks/use-action-toast"
 import { roleLabel } from "@/lib/auth/session"
+import { hardNavigate } from "@/lib/navigate"
 
 export function UserMenu({ onShowShortcuts }: { onShowShortcuts?: () => void }) {
-  const router = useRouter()
+  const queryClient = useQueryClient()
   const user = useSession()
   const [pending, setPending] = useState(false)
   const { track } = useActionToast()
@@ -29,10 +30,14 @@ export function UserMenu({ onShowShortcuts }: { onShowShortcuts?: () => void }) 
     setPending(true)
 
     try {
-      await track(fetch("/api/auth/sign-out", { method: "POST" }), {
-        pending: "Signing out…",
-        success: "Signed out",
-      })
+      await track(
+        (async () => {
+          const response = await fetch("/api/auth/sign-out", { method: "POST" })
+          if (!response.ok) throw new Error("Sign out failed")
+          return response
+        })(),
+        { pending: "Signing out…", success: "Signed out" },
+      )
     } catch (error) {
       // Don't redirect on failure — let the user stay signed in and retry.
       console.error("Sign out failed:", error)
@@ -40,12 +45,12 @@ export function UserMenu({ onShowShortcuts }: { onShowShortcuts?: () => void }) 
       return
     }
 
-    // Clear the busy state before leaving: the cached app shell is reused on the
-    // next sign-in, and a stuck `pending` would keep the menu item spinning.
-    setPending(false)
-    router.replace("/login")
-    router.refresh()
-  }, [pending, track, router])
+    // Drop the Query cache, then hard-navigate so the Next router cache is also
+    // discarded: a client-side replace would leave this session's screens for
+    // the next user on this tab.
+    queryClient.clear()
+    hardNavigate("/login")
+  }, [pending, track, queryClient])
 
   return (
     <DropdownMenu>
