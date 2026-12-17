@@ -6,11 +6,13 @@ import { KeyboardShortcutsDialog } from "@/components/layout/keyboard-shortcuts"
 import { LondonClock } from "@/components/layout/london-clock"
 import { UserMenu } from "@/components/layout/user-menu"
 import { Separator } from "@/components/ui/separator"
-import { SidebarTrigger } from "@/components/ui/sidebar"
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { ThemeToggler } from "@/components/ui/theme-toggler"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 export function AppTopbar() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const { state } = useSidebar()
 
   useEffect(() => {
     function visibleAction(selector: string): HTMLButtonElement | null {
@@ -88,7 +90,16 @@ export function AppTopbar() {
     <>
       <header className="sticky top-3 z-20 mx-4 mt-3 grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl bg-background/70 px-3 backdrop-blur-xl sm:px-4 lg:mx-6">
         <div className="relative flex h-full min-w-0 items-center gap-3">
-          <SidebarTrigger className="-ml-1 size-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <SidebarTrigger className="-ml-1 size-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" />
+              }
+            />
+            <TooltipContent>
+              {state === "collapsed" ? "Expand sidebar" : "Collapse sidebar"}
+            </TooltipContent>
+          </Tooltip>
           <Separator
             orientation="vertical"
             className="absolute top-1/2 left-8 h-8 -translate-y-1/2"
@@ -98,11 +109,26 @@ export function AppTopbar() {
         <div className="flex h-full items-center justify-center">{/* center content */}</div>
         <div className="flex h-full items-center gap-2 justify-self-end">
           <LondonClock />
-          <ThemeToggler
-            data-theme-toggle=""
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 [&_svg]:size-5"
-            aria-label="Toggle colour theme"
-          />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <ThemeToggler
+                  data-theme-toggle=""
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 [&_svg]:size-5"
+                  aria-label="Toggle theme"
+                />
+              }
+            />
+            <TooltipContent>
+              Toggle theme
+              <kbd
+                data-slot="kbd"
+                className="rounded-full bg-background/20 px-1.5 py-0.5 text-xs font-medium"
+              >
+                Shift+D
+              </kbd>
+            </TooltipContent>
+          </Tooltip>
           <UserMenu onShowShortcuts={() => setShortcutsOpen(true)} />
         </div>
       </header>

@@ -2,6 +2,7 @@
 
 import { Clock } from "lucide-react"
 import { useEffect, useState } from "react"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 const LONDON_TIME = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
@@ -23,14 +24,20 @@ export function LondonClock() {
   }, [])
 
   return (
-    <time
-      dateTime={now.toISOString()}
-      suppressHydrationWarning
-      title="London time"
-      className="text-md hidden items-center gap-1.5 font-semibold whitespace-nowrap text-muted-foreground tabular-nums lg:inline-flex"
-    >
-      <Clock aria-hidden="true" className="size-4" />
-      {LONDON_TIME.format(now)}
-    </time>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <time
+            dateTime={now.toISOString()}
+            suppressHydrationWarning
+            className="text-md hidden items-center gap-1.5 font-semibold whitespace-nowrap text-muted-foreground tabular-nums lg:inline-flex"
+          >
+            <Clock aria-hidden="true" className="size-4" />
+            {LONDON_TIME.format(now)}
+          </time>
+        }
+      />
+      <TooltipContent>London time</TooltipContent>
+    </Tooltip>
   )
 }
