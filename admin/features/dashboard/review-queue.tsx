@@ -35,7 +35,14 @@ function matches(item: ReviewItem, filter: FilterId) {
 }
 
 /** The dashboard hero: everything waiting on a decision, filtered in place. */
-export function ReviewQueue({ items }: { items: ReviewItem[] }) {
+export function ReviewQueue({
+  items,
+  total = items.length,
+}: {
+  items: ReviewItem[]
+  /** Every non-published record; `items` is the newest 50. */
+  total?: number
+}) {
   const [filter, setFilter] = useState<FilterId>("all")
   const reduceMotion = useReducedMotion()
   const shouldReduceMotion = reduceMotion ?? false
@@ -43,11 +50,15 @@ export function ReviewQueue({ items }: { items: ReviewItem[] }) {
 
   return (
     <BentoTile
-      label={`Awaiting review: ${items.length} ${items.length === 1 ? "item" : "items"}`}
+      label={`Awaiting review: ${total} ${total === 1 ? "item" : "items"}`}
       icon={ClipboardList}
       tone="warning"
       title="Review queue"
-      description="Drafts and submitted items."
+      description={
+        total > items.length
+          ? `Drafts and submitted items. Showing the newest ${items.length} of ${total}.`
+          : "Drafts and submitted items."
+      }
       className="h-[440px] md:col-span-6 lg:col-span-8 lg:h-[480px]"
       bodyClassName="min-h-0 flex-1 overflow-y-auto"
       action={

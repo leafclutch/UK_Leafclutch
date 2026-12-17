@@ -12,7 +12,6 @@ import type { ReviewItem } from "@/lib/api/dashboard"
 
 import { ContentPipeline } from "@/features/dashboard/content-pipeline"
 import { ReviewQueue } from "@/features/dashboard/review-queue"
-import { StatCell } from "@/features/dashboard/stat-cell"
 
 const PIPELINE: PipelineCounts = {
   draft: 2,
@@ -65,16 +64,6 @@ describe("MetricTile", () => {
     const link = screen.getByRole("link", { name: "Media: 12. 0 private" })
     expect(link).toHaveAttribute("href", "/media")
     expect(await within(link).findByText("12")).toBeInTheDocument()
-  })
-})
-
-describe("StatCell", () => {
-  it("shows the label, the value and an optional note", () => {
-    render(<StatCell label="Two-step coverage" value="80%" note="4 / 5 enrolled" tone="success" />)
-
-    expect(screen.getByText("Two-step coverage")).toBeInTheDocument()
-    expect(screen.getByText("80%")).toBeInTheDocument()
-    expect(screen.getByText("4 / 5 enrolled")).toBeInTheDocument()
   })
 })
 
@@ -146,6 +135,15 @@ describe("ReviewQueue", () => {
     expect(screen.getByText("Nothing to review")).toBeInTheDocument()
     expect(
       screen.getByText("Drafts and submitted items will queue here for a decision."),
+    ).toBeInTheDocument()
+  })
+
+  it("names the full queue when only the newest page is returned", () => {
+    render(<ReviewQueue items={[item({})]} total={120} />)
+
+    expect(screen.getByRole("region", { name: "Awaiting review: 120 items" })).toBeInTheDocument()
+    expect(
+      screen.getByText("Drafts and submitted items. Showing the newest 1 of 120."),
     ).toBeInTheDocument()
   })
 

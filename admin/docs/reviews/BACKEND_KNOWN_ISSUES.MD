@@ -116,8 +116,9 @@ Only the four above are worth a migration. The rest were weighed and dropped:
   with a NULL branch is not sargable for a btree, so the proposed index would not
   be read.
 - **Audit `action`** (former P7) — `list_audit_entries` has no `action` filter
-  (`app/services/audit.py:142`); the dashboard counts actions in the app
-  (`admin/lib/api/dashboard.ts:325`). An index on `action` would never be read.
+  (`app/services/audit.py:142`); the dashboard gets its activity counts from the
+  aggregate endpoint, not by scanning audit rows. An index on `action` would
+  never be read.
 - **Version lists `created_at`** (former P8) — grows with edit history only and
   stays small per record; not worth an index yet.
 
@@ -125,9 +126,10 @@ Only the four above are worth a migration. The rest were weighed and dropped:
 
 ## 3. Performance — dashboard aggregate endpoint
 
-**Status:** proposal — not implemented. The admin dashboard currently composes
-this data from whole-list reads; this section is the contract for replacing them
-with one call. (Taken from the former dashboard aggregate proposal.)
+**Status:** implemented. The admin dashboard reads
+`GET /admin/dashboard` through `lib/api/dashboard.ts`. The two visuals the
+endpoint does not carry (weekly activity buckets, the audit entity type) were
+removed from the dashboard.
 
 ### Why
 
@@ -360,7 +362,7 @@ Editors, but that is convenience, not security.
 
 Add `DashboardSummary` (and its nested objects) to `components/schemas`,
 mirroring the JSON above. Keep field names snake_case to match the rest of the
-contract; the admin app maps them to camelCase in `lib/api/dashboard.ts`.
+contract; the admin app maps them to camelCase in `lib/api/dashboard-map.ts`.
 
 ### Acceptance criteria
 
@@ -372,6 +374,6 @@ contract; the admin app maps them to camelCase in `lib/api/dashboard.ts`.
   existing enquiries and approvals endpoints.
 - No enquiry message/note contents, no raw email addresses except staff invites,
   no storage keys or signed URLs.
-- The admin `loadDashboard` can switch to one
-  `authedRequest<DashboardSummary>("/admin/dashboard")` call with no UI changes
-  beyond field mapping.
+- The admin `loadDashboard` makes one
+  `authedRequest<DashboardSummary>("/admin/dashboard")` call and maps it in
+  `lib/api/dashboard-map.ts`.

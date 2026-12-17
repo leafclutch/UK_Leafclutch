@@ -23,6 +23,64 @@ const USER = {
 
 const CSV = "id,status\n1,New\n"
 
+const DASHBOARD = {
+  generated_at: "2026-12-16T09:00:00Z",
+  window_days: 30,
+  content: {
+    pipeline: { draft: 0, in_review: 0, unpublished_changes: 0, published: 0, total: 0 },
+    by_section: [
+      {
+        id: "sections",
+        label: "Page sections",
+        section: "Page section",
+        href: "/sections",
+        total: 0,
+        to_review: 0,
+      },
+      {
+        id: "services",
+        label: "Services",
+        section: "Service",
+        href: "/services",
+        total: 0,
+        to_review: 0,
+      },
+      {
+        id: "projects",
+        label: "Projects",
+        section: "Project",
+        href: "/projects",
+        total: 0,
+        to_review: 0,
+      },
+      {
+        id: "proof-items",
+        label: "Proof items",
+        section: "Proof item",
+        href: "/proof-items",
+        total: 0,
+        to_review: 0,
+      },
+      { id: "faqs", label: "FAQs", section: "FAQ", href: "/faqs", total: 0, to_review: 0 },
+      {
+        id: "legal-pages",
+        label: "Legal pages",
+        section: "Legal page",
+        href: "/legal-pages",
+        total: 0,
+        to_review: 0,
+      },
+    ],
+    review_queue: { total: 0, items: [] },
+  },
+  approvals: { active: 0, next_expiry: null, expiring: [] },
+  media: { total: 0, private: 0 },
+  enquiries: { total: 0, new: 0, in_progress: 0, closed: 0, oldest_unanswered_days: null },
+  staff: { active: 1, mfa_enrolled: 0, pending_invites: [] },
+  activity: { publishes: 0, edits: 0, contributors: 0, last_change_at: null },
+  recent_activity: [],
+}
+
 function send(res, status, body, headers = {}) {
   const payload = typeof body === "string" ? body : JSON.stringify(body)
 
@@ -40,6 +98,8 @@ const server = createServer((request, response) => {
   if (path === "/health") return send(response, 200, { ok: true })
 
   if (path === "/api/v1/auth/me") return send(response, 200, USER)
+
+  if (path === "/api/v1/admin/dashboard") return send(response, 200, DASHBOARD)
 
   // The enquiries export is a file response, not the usual envelope.
   if (path === "/api/v1/admin/enquiries/export") {

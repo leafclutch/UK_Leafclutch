@@ -13,7 +13,7 @@ vi.mock("@/hooks/use-action-toast", () => ({
 }))
 vi.mock("@/hooks/use-reduced-motion", () => ({ useReducedMotion: () => true }))
 
-import { ActivitySummary } from "@/features/dashboard/activity-summary"
+import { ActivityStats } from "@/features/dashboard/activity-stats"
 import { EnquirySummary } from "@/features/dashboard/enquiry-summary"
 import { SectionSummary } from "@/features/dashboard/section-summary"
 import { StaffSummary } from "@/features/dashboard/staff-summary"
@@ -138,41 +138,46 @@ describe("SectionSummary", () => {
   })
 })
 
-describe("ActivitySummary", () => {
+describe("ActivityStats", () => {
   const activity = {
-    publishes: 3,
+    publishes: 4,
     edits: 5,
     contributors: 2,
-    lastChange: "2026-12-03T09:00:00Z",
-    weeks: [
-      { label: "1 Dec", publishes: 2, edits: 1 },
-      { label: "8 Dec", publishes: 1, edits: 4 },
-    ],
+    lastChange: "3 days ago",
   }
 
-  it("adds up the changes across the weeks", () => {
-    render(<ActivitySummary activity={activity} />)
+  it("leads with the edit count and keeps publishes out of the card", async () => {
+    render(<ActivityStats activity={activity} />)
 
-    expect(screen.getByText("8")).toBeInTheDocument()
-    expect(screen.getByText(/changes in six weeks/)).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Activity" })).toBeInTheDocument()
+    expect(await screen.findByText("5")).toBeInTheDocument()
+    expect(screen.queryByText("Publishes")).not.toBeInTheDocument()
+    expect(screen.getByText("Contributors")).toBeInTheDocument()
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(screen.getByText("3 days ago")).toBeInTheDocument()
   })
 
-  it("describes each week and links to the audit log", () => {
-    render(<ActivitySummary activity={activity} />)
+  it("shows one avatar per contributor and folds the rest into a count", () => {
+    const { container, rerender } = render(<ActivityStats activity={activity} />)
 
-    const chart = screen.getByRole("list", { name: "Weekly publishes and edits" })
-    expect(chart).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2)
+
+    rerender(<ActivityStats activity={{ ...activity, contributors: 7 }} />)
+
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(5)
+    expect(screen.getByText("+2")).toBeInTheDocument()
+  })
+
+  it("links to the audit log", () => {
+    render(<ActivityStats activity={activity} />)
+
     expect(screen.getByRole("link", { name: "Audit" })).toHaveAttribute("href", "/audit")
   })
 
-  it("uses the singular for a single change", () => {
-    render(
-      <ActivitySummary
-        activity={{ ...activity, weeks: [{ label: "1 Dec", publishes: 1, edits: 0 }] }}
-      />,
-    )
+  it("says when nothing has changed", () => {
+    render(<ActivityStats activity={{ ...activity, lastChange: null }} />)
 
-    expect(screen.getByText(/change in six weeks/)).toBeInTheDocument()
+    expect(screen.getByText("None yet")).toBeInTheDocument()
   })
 })
 
@@ -199,7 +204,8 @@ describe("StaffSummary", () => {
     expect(screen.getByText("4")).toBeInTheDocument()
     expect(screen.getByText("/ 5")).toBeInTheDocument()
     expect(screen.getByText("prince@leafclutch.co.uk")).toBeInTheDocument()
-    expect(screen.getByText("Editor · expires 10 Dec")).toBeInTheDocument()
+    expect(screen.getByText("Invited for Editor · expires on 10 Dec")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Invite people" })).not.toBeInTheDocument()
   })
 
   it("resends an invitation", async () => {
@@ -212,10 +218,14 @@ describe("StaffSummary", () => {
     )
   })
 
-  it("says when there is no one left to invite", () => {
+  it("says when there is no one left to invite and links to the invite dialog", () => {
     render(<StaffSummary staff={{ ...staff, invites: [] }} />)
 
     expect(screen.getByText("No pending invites.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Invite people" })).toHaveAttribute(
+      "href",
+      "/users?invite=1",
+    )
   })
 
   it("reports zero coverage for an empty team without dividing by zero", () => {

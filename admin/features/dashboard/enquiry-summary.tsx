@@ -1,4 +1,4 @@
-import { Inbox } from "lucide-react"
+import { ArrowUpRight, Inbox } from "lucide-react"
 import Link from "next/link"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -36,6 +36,7 @@ export function EnquirySummary({ enquiries }: { enquiries: EnquiryOverview }) {
           )}
         >
           Open
+          <ArrowUpRight aria-hidden="true" />
         </Link>
       }
       bodyClassName="flex flex-col p-4"

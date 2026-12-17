@@ -59,6 +59,7 @@ Highest value per line: deterministic, fast and they guard the rules that are ea
 | `tests/lib/forms.test.ts` | `getFieldValue`/`setFieldValue` dotted paths, `as*` coercions, `cloneValues`, `isSameValues` | Every field name is a path; a wrong write corrupts a nested payload |
 | `tests/lib/api/server.test.ts` | `listAllPages` cursor paging, `fetchPage` query building, `authedRequest` bearer header and missing-token failure | Shared by every collection screen |
 | `tests/lib/api/content.test.ts` | `toRecord` mapping, `contentValues` draft-then-published fallback, `loadCollection` hydration | Wire-to-domain mapping decides what the editor edits |
+| `tests/lib/api/dashboard-map.test.ts` | `toDashboardData` mapping: section ids and hrefs, approval links, null role-gated blocks, and activity times | The dashboard's one wire read decides every tile it renders |
 | `tests/lib/api/errors.test.ts` | `toApiError` status and payload mapping, `isApiErrorPayload`, `apiErrorActionLabel`, `describeApiError` | Error copy goes straight to staff |
 | `tests/lib/api/query-keys.test.ts` | key shapes are stable and filter-sensitive | A wrong key serves stale cache across screens |
 | `tests/lib/actions/result.test.ts` | `actionFailure` and `unwrapResult` | Every server action funnels through them |
@@ -109,7 +110,7 @@ first; screens over ~1000 lines get a smoke test rather than a brittle full rend
 | `tests/config/navigation.test.ts` | Role filtering, exact versus prefix matching, and detail routes resolving to their index |
 | `tests/config/search.test.ts` | One entry per navigable page, valid child targets, and Admin-only screens hidden from an Editor |
 | `tests/components/shared/*.test.tsx` | Avatars, expiry buckets, status labels, page and empty headers, alerts, cards, search, detail blocks, tabs, pills, confirm dialog and date picker |
-| `tests/features/dashboard/*.test.tsx` | The meter, the pipeline percentages and states, the review queue filters and empty states, the tiles, the stat cells and the four summary tiles |
+| `tests/features/dashboard/*.test.tsx` | The meter, the pipeline percentages and states, the review queue filters and empty states, the tiles, and the four summary tiles (enquiries, sections, activity and staff) |
 | `tests/features/content/collection-screen.test.tsx` | The empty collection, create through the action, the editor header and state, the revision footer, saving a draft and the unsaved marker |
 | `tests/features/content/media-screen.test.tsx` | File cards with size, dimensions and visibility, the missing-alt warning, the empty library, selection and bulk delete, and saving alt text from the inspector |
 | `tests/features/enquiries/enquiries-screen.test.tsx` | The three status columns, the empty inbox, the CSV export link, paging, one enquiry's message and details, an internal note and the delete confirmation |

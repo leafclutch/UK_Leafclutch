@@ -88,7 +88,7 @@ flowchart LR
 ```
 
 A read is cached per session in the Next.js client cache (`"use cache: private"`,
-`cacheLife({ stale: 60 })`); a revisit renders from that cache instead of a fresh
+`cacheLife({ stale: 300 })`); a revisit renders from that cache instead of a fresh
 server round trip. The cookie read behind the token is the dynamic marker —
 `"use cache: private"` forbids `connection()`, so those loaders do not call it.
 
@@ -181,8 +181,9 @@ also re-check, because a client can invoke an action directly.
   (`loadCollection`, `loadSingleton`, `loadSections`, `listMedia`,
   `listMediaPage`, `listEnquiryPage`, `listAuditPage`, `listApprovals`,
   `loadApprovalTargets`, `listUsers`, `listInvites`, `loadPickerRecords`,
-  `loadDashboard`) are `"use cache: private"` with `cacheLife({ stale: 60 })`,
-  so a revisited screen renders from the client cache instead of a fresh server
+  `loadDashboard`) are `"use cache: private"` with a five-minute stale window
+  (`cacheLife({ stale: 300 })`; picker records cache indefinitely), so a
+  revisited screen renders from the client cache instead of a fresh server
   round trip. `"use cache: private"` forbids `connection()`, so those loaders no
   longer call it; the cookie read behind the token is the dynamic marker.
 - **Writes revalidate their reads.** Content reads carry
@@ -208,11 +209,12 @@ also re-check, because a client can invoke an action directly.
 
 List endpoints return summaries, not editable payloads. `loadCollection()`
 reads the list, then one detail per record
-(`lib/api/content.ts:63-72`). The same pattern appears in `loadPickerRecords()`
-and `loadDashboard()`. This is acceptable while collections are tens of
-records; [`BACKEND_KNOWN_ISSUES.MD`](../reviews/BACKEND_KNOWN_ISSUES.MD) §3
-proposes a single dashboard endpoint to replace the dashboard's fan-out, and
-`§2` of the same file lists the index gaps for the admin list reads.
+(`lib/api/content.ts:63-72`). The same pattern appears in `loadPickerRecords()`.
+This is acceptable while collections are tens of records. The dashboard does
+not fan out: `loadDashboard()` reads one aggregate response from
+`GET /admin/dashboard`
+([`BACKEND_KNOWN_ISSUES.MD`](../reviews/BACKEND_KNOWN_ISSUES.MD) §3), and `§2`
+of the same file lists the index gaps for the admin list reads.
 
 ---
 

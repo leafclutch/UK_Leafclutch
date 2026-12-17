@@ -1,4 +1,4 @@
-import { CalendarClock, History } from "lucide-react"
+import { ArrowUpRight, CalendarClock, History } from "lucide-react"
 import Link from "next/link"
 
 import inReviewImage from "@/components/icons/dashboard_in_review.webp"
@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ActivitySummary } from "@/features/dashboard/activity-summary"
+import { ActivityStats } from "@/features/dashboard/activity-stats"
 import { BentoTile, MetricTile } from "@/features/dashboard/bento-tile"
 import { ContentPipeline } from "@/features/dashboard/content-pipeline"
 import { EnquirySummary } from "@/features/dashboard/enquiry-summary"
@@ -34,7 +34,7 @@ export const instant = false
 export default async function DashboardPage() {
   const user = await requireSessionUser()
   const isAdmin = user.role === "admin"
-  const data = await loadDashboard({ isAdmin })
+  const data = await loadDashboard()
 
   const { pipeline } = data.review
   const live = pipeline.published + pipeline.unpublished_changes
@@ -52,7 +52,7 @@ export default async function DashboardPage() {
       />
 
       <div className="reveal-stagger grid grid-cols-1 gap-3 md:grid-cols-6 lg:grid-cols-12 lg:gap-4">
-        <ReviewQueue items={data.review.items} />
+        <ReviewQueue items={data.review.items} total={data.review.total} />
 
         <BentoTile
           label={`Approvals expiring: ${data.approvals.expiring.length}`}
@@ -72,8 +72,20 @@ export default async function DashboardPage() {
             data.approvals.expiring.length === 0 && "flex items-center justify-center",
           )}
           action={
-            <span className="rounded-full bg-warning/10 px-3 py-1 text-sm font-medium text-warning tabular-nums">
-              {data.approvals.expiring.length}
+            <span className="flex items-center gap-1">
+              <span className="rounded-full bg-warning/10 px-3 py-1 text-sm font-medium text-warning tabular-nums">
+                {data.approvals.expiring.length}
+              </span>
+              <Link
+                href="/approvals"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "sm" }),
+                  "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+                )}
+              >
+                Approvals
+                <ArrowUpRight aria-hidden="true" />
+              </Link>
             </span>
           }
         >
@@ -190,7 +202,7 @@ export default async function DashboardPage() {
         <SectionSummary sections={data.review.bySection} />
 
         {isAdmin && data.enquiries ? <EnquirySummary enquiries={data.enquiries} /> : null}
-        {isAdmin && data.activity ? <ActivitySummary activity={data.activity} /> : null}
+        {isAdmin && data.activity ? <ActivityStats activity={data.activity} /> : null}
         {isAdmin && data.staff ? <StaffSummary staff={data.staff} /> : null}
 
         {isAdmin ? (
@@ -211,6 +223,7 @@ export default async function DashboardPage() {
                 )}
               >
                 Audit log
+                <ArrowUpRight aria-hidden="true" />
               </Link>
             }
           >
@@ -228,7 +241,6 @@ export default async function DashboardPage() {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-5">Change</TableHead>
-                    <TableHead className="hidden @2xl:table-cell">Area</TableHead>
                     <TableHead className="hidden @xl:table-cell">By</TableHead>
                     <TableHead className="pr-5 text-right">When</TableHead>
                   </TableRow>
@@ -238,9 +250,6 @@ export default async function DashboardPage() {
                     <TableRow key={entry.id}>
                       <TableCell className="pl-5 text-pretty whitespace-normal">
                         {entry.summary}
-                      </TableCell>
-                      <TableCell className="hidden text-muted-foreground capitalize @2xl:table-cell">
-                        {entry.area}
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground @xl:table-cell">
                         {entry.actor}

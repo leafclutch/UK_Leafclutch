@@ -1,6 +1,7 @@
-import { FolderKanban } from "lucide-react"
+import { ArrowUpRight, FolderKanban } from "lucide-react"
 import Link from "next/link"
 
+import { buttonVariants } from "@/components/ui/button"
 import { BentoTile } from "@/features/dashboard/bento-tile"
 import { meterFill } from "@/features/dashboard/meter"
 import type { SectionCount } from "@/lib/api/dashboard"
@@ -43,6 +44,18 @@ export function SectionSummary({ sections }: { sections: SectionCount[] }) {
       description="Everything on the site, grouped."
       className="md:col-span-6 lg:col-span-6"
       bodyClassName="flex flex-col p-4 pt-2"
+      action={
+        <Link
+          href="/sections"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+          )}
+        >
+          All content
+          <ArrowUpRight aria-hidden="true" />
+        </Link>
+      }
     >
       <ul className="flex flex-1 items-stretch gap-2">
         {sections.map((section) => {

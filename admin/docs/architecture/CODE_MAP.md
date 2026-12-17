@@ -125,7 +125,8 @@ itself ([`ARCHITECTURE.md`](ARCHITECTURE.md) §3, §7).
 | `http.ts` | The **only** FastAPI client: `/api/v1` prefix, bearer token, 30 s timeout, error mapping, no write retries |
 | `server.ts` | `authedRequest()` / `authedRequestText()` and cursor paging (`PAGE_SIZE`, `fetchPage`, `listAllPages`) on top of `http.ts` |
 | `content.ts` | Content list/detail/read/write, `toRecord`, `loadCollection`, `readContent` |
-| `dashboard.ts` | `loadDashboard()` composes the summary from list endpoints |
+| `dashboard.ts` | `loadDashboard()` reads the aggregate summary from `GET /admin/dashboard` |
+| `dashboard-map.ts` | `toDashboardData()` maps the wire summary (snake_case, API paths) onto the screen's shapes |
 | `media.ts`, `enquiries.ts`, `approvals.ts`, `audit.ts`, `users.ts`, `pickers.ts` | One module per resource |
 | `errors.ts` | `toApiError`, `describeApiError`, `isApiErrorPayload` |
 | `query-keys.ts` | Stable TanStack Query keys |
@@ -179,7 +180,7 @@ Every action re-checks the session or role itself and revalidates after a write.
 | Folder | Files | Screen |
 |--------|-------|--------|
 | `content/` | `collection-screen`, `field-renderer`, `field-group-form`, `field-frame`, `version-list`, `record-picker-dialog`, `source-link`, and the field controls (`string-list`, `record-list`, `section-items`, `media`, `action-link`, `record-picker`, `working-hours`), `sections-editor`, `media-screen` | The shared form engine and content screens |
-| `dashboard/` | `content-pipeline`, `review-queue`, `section-summary`, `enquiry-summary`, `staff-summary`, `activity-summary`, `stat-cell`, `meter`, `bento-tile` | Dashboard tiles and charts |
+| `dashboard/` | `content-pipeline`, `review-queue`, `section-summary`, `enquiry-summary`, `staff-summary`, `activity-stats`, `meter`, `bento-tile` | Dashboard tiles and charts |
 | `services/` | `services-screen`, `service-editor`, `manage-categories`, `group-services.ts` | Services and categories |
 | `projects/` | `projects-screen`, `project-editor`, `category-options.ts` | Projects |
 | `proof/` | `proof-screen` | Proof items |

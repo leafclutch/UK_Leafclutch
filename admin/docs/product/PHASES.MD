@@ -63,7 +63,7 @@ The admin panel will be developed and deployed independently from the public web
 - [x] Implement activity and recent-update sections.
 - [x] Establish reusable page layouts and navigation patterns.
 - [x] Handle loading, empty and error states, including the contract's `401`, `403`, `409` and `503` responses. The dashboard group has a route loading skeleton and error boundary, search and list views have empty states, and `describeApiError` maps the documented statuses to staff copy. The 401/403 session paths still resolve through the proxy and `requireSessionUser`; 409/503 copy is ready for the screens when they start calling the API.
-- [ ] Replace the dashboard fixtures with a dashboard endpoint; the Phase 1 contract has no aggregate endpoint.
+- [x] Replace the dashboard fixtures with a dashboard endpoint; `GET /admin/dashboard` now backs the screen through `lib/api/dashboard.ts` and `dashboard-map.ts`.
 
 **Deliverable:** A functional dashboard with consistent navigation and reusable interface components.
 

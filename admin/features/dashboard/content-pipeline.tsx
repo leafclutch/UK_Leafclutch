@@ -1,8 +1,10 @@
 "use client"
 
-import { GitBranch } from "lucide-react"
+import { ArrowUpRight, GitBranch } from "lucide-react"
+import Link from "next/link"
 import { useState } from "react"
 
+import { buttonVariants } from "@/components/ui/button"
 import type { PipelineCounts } from "@/lib/api/dashboard"
 import { CONTENT_STATE_TONES, type ContentState } from "@/lib/content-state"
 import { toneChip, toneText } from "@/lib/tone"
@@ -46,7 +48,7 @@ export function ContentPipeline({ pipeline }: { pipeline: PipelineCounts }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_110%_at_100%_0%,color-mix(in_oklab,var(--color-info)_9%,transparent),transparent_62%)]"
       />
-      <header className="relative flex items-start gap-3 border-b border-border/50 px-5 py-4">
+      <header className="relative flex flex-wrap items-start gap-x-3 gap-y-4 border-b border-border/50 px-5 py-4">
         <span
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-current/10 ring-inset",
@@ -63,6 +65,16 @@ export function ContentPipeline({ pipeline }: { pipeline: PipelineCounts }) {
             {pipeline.total} records across the site.
           </p>
         </div>
+        <Link
+          href="/sections"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "-mr-2 hover:bg-primary/10 hover:text-primary active:bg-primary/15 dark:hover:bg-primary/20",
+          )}
+        >
+          All content
+          <ArrowUpRight aria-hidden="true" />
+        </Link>
       </header>
 
       <div className="relative flex flex-1 flex-col items-center gap-5 p-5 @md:flex-row @md:gap-8">

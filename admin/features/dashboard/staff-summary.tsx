@@ -1,6 +1,6 @@
 "use client"
 
-import { Users } from "lucide-react"
+import { Loader, Send, UserPlus, Users, ArrowUpRight } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
@@ -46,12 +46,13 @@ export function StaffSummary({ staff }: { staff: StaffOverview }) {
           )}
         >
           Manage
+          <ArrowUpRight aria-hidden="true" />
         </Link>
       }
       bodyClassName="flex flex-col p-4"
     >
-      <div className="flex items-center gap-4">
-        <div className="relative w-[132px] shrink-0">
+      <div className="flex items-center gap-3">
+        <div className="relative w-20 shrink-0 @[22rem]:w-[132px]">
           <svg viewBox="0 0 100 58" className="w-full" aria-hidden="true">
             <path
               d="M8 50a42 42 0 0 1 84 0"
@@ -75,7 +76,7 @@ export function StaffSummary({ staff }: { staff: StaffOverview }) {
             {coverage}%
           </p>
         </div>
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground">Two-step coverage</p>
           <p className="mt-0.5 text-2xl font-semibold tabular-nums">
             {staff.mfaEnrolled}
@@ -85,20 +86,30 @@ export function StaffSummary({ staff }: { staff: StaffOverview }) {
         </div>
       </div>
 
-      <div className="mt-4 min-h-0 flex-1">
+      {/* shortcut: the invite list caps at two rows and scrolls; retune the height if the row layout changes */}
+      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 border-t border-border/60 pt-4">
         {staff.invites.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No pending invites.</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+            <p className="text-sm text-muted-foreground">No pending invites.</p>
+            <Link
+              href="/users?invite=1"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <UserPlus className="size-3.5" aria-hidden="true" />
+              Invite people
+            </Link>
+          </div>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="max-h-22 space-y-1.5 overflow-y-auto rounded-b-lg">
             {staff.invites.map((invite) => (
               <li
                 key={invite.id}
-                className="flex items-center justify-between gap-2 rounded-xl bg-warning/[0.07] px-3 py-2 ring-1 ring-warning/15 ring-inset"
+                className="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 ring-inset"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{invite.email}</span>
                   <span className="block truncate text-sm text-muted-foreground">
-                    {invite.role} · expires {invite.expires}
+                    Invited for {invite.role} · expires on {invite.expires}
                   </span>
                 </span>
                 <Button
@@ -108,6 +119,11 @@ export function StaffSummary({ staff }: { staff: StaffOverview }) {
                   disabled={pending === invite.id}
                   onClick={() => resend(invite)}
                 >
+                  {pending === invite.id ? (
+                    <Loader className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send className="size-3.5" aria-hidden="true" />
+                  )}
                   {pending === invite.id ? "Sending…" : "Resend"}
                 </Button>
               </li>
