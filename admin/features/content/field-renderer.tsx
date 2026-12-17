@@ -1,6 +1,6 @@
 "use client"
 
-import { Image as ImageIcon, Link2, Lock } from "lucide-react"
+import { Check, Image as ImageIcon, Link2, Lock } from "lucide-react"
 import { usePickerRecords } from "@/components/providers/picker-records-provider"
 import { DatePicker } from "@/components/shared/date-picker"
 import { SwitchControl } from "@/components/shared/switch-control"
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { asBoolean, asInputValue, asString, asStringArray } from "@/lib/forms"
+import { cn } from "@/lib/utils"
 import type { FieldDefinition } from "@/lib/types/fields"
 import type { FormValue } from "@/lib/types/forms"
 
@@ -203,17 +204,21 @@ export function FieldRenderer({
       )
 
     case "switch": {
-      const checked = asBoolean(value, field.defaultValue ?? false)
+      const stored = asBoolean(value, field.defaultValue ?? false)
+      // A `disabled`-style flag is stored the other way round so the switch moves
+      // right for the healthy state.
+      const on = field.invert ? !stored : stored
 
       return (
         <FieldFrame id={id} label={field.label} labelFor={id} help={field.help}>
           <SwitchControl
             id={id}
-            checked={checked}
+            wide
+            checked={on}
             describedBy={described}
             disabled={field.readOnly}
-            label={checked ? "On" : "Off"}
-            onChange={onChange}
+            label={on ? (field.onLabel ?? "On") : (field.offLabel ?? "Off")}
+            onChange={(next) => onChange(field.invert ? !next : next)}
           />
         </FieldFrame>
       )
@@ -236,6 +241,78 @@ export function FieldRenderer({
               onChange={(next) => onChange(next ? field.on.value : field.off.value)}
             />
           </span>
+        </FieldFrame>
+      )
+    }
+
+    case "choice": {
+      const selected = asString(value, field.defaultValue ?? "")
+      const current = field.options.find((option) => option.value === selected)
+
+      return (
+        <FieldFrame
+          id={id}
+          label={field.label}
+          help={field.help}
+          required={field.required}
+          requiredAtPublish={field.requiredAtPublish}
+        >
+          <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={described}>
+            <div className={cn("grid gap-2", field.options.length > 1 && "@sm:grid-cols-2")}>
+              {field.options.map((option) => {
+                const active = option.value === selected
+                const OptionIcon = option.icon
+
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-[15px] font-medium transition-colors focus-within:ring-[3px] focus-within:ring-ring/40",
+                      active
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card hover:bg-muted/40",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={id}
+                      value={option.value}
+                      checked={active}
+                      onChange={() => onChange(option.value)}
+                      className="sr-only"
+                    />
+                    {OptionIcon ? (
+                      <OptionIcon
+                        aria-hidden="true"
+                        className={cn(
+                          "size-4.5 shrink-0",
+                          active ? undefined : "text-muted-foreground",
+                        )}
+                      />
+                    ) : null}
+                    <span className="min-w-0 truncate">{option.label}</span>
+                  </label>
+                )
+              })}
+            </div>
+
+            {current?.details?.length ? (
+              <div className="mt-3 rounded-lg bg-muted/50 px-4 py-3">
+                <p className="text-sm font-medium text-primary">{current.label} can:</p>
+                <ul className="mt-2 grid gap-1.5">
+                  {current.details.map((detail) => (
+                    <li
+                      key={detail}
+                      className="flex items-start gap-2 text-sm text-muted-foreground"
+                    >
+                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                      <span className="text-pretty">{detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         </FieldFrame>
       )
     }

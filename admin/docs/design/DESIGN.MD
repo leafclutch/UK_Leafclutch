@@ -206,11 +206,11 @@ Base token `--radius: 0.875rem`. The scale is semantic, not arbitrary; no
 
 | Shape | Class | Applies to |
 |-------|-------|------------|
-| Pill | `rounded-full` | Buttons, inputs, selects, badges, chips, tabs, filter pills, switches |
+| Pill | `rounded-full` | Buttons, inputs, selects, badges, chips, tabs, filter pills, inline switches |
 | Panel | `rounded-2xl` | Cards, record cards, list/table containers, sheets, empty and error states, date popover, topbar |
 | Shell | `rounded-3xl` | Dialogs, floating sidebar, outer editor shells and rails |
 | Nested | `rounded-lg` | Notices, inline alerts, nested wells |
-| Small | `rounded-xl` | Icon wells inside record cards |
+| Small | `rounded-xl` | Icon wells inside record cards, full-row switch controls |
 
 Menu rows and popover actions are `rounded-full`, matching the pill controls
 they belong to. The primitives are authoritative when a legacy screen differs.
@@ -322,7 +322,8 @@ primary depth), `outline`, `secondary`, `ghost`, `destructive`, `success`,
 | Textarea | `min-h-24`, `rounded-2xl`, 15px, relaxed line height |
 | Label | 14px, medium, `htmlFor` bound; required marker in `FieldFrame` |
 | Help / error | 14px under the control, wired with `aria-describedby` |
-| Switch | `h-7 w-12`, thumb 20px, label beside it, `role="switch"` |
+| Switch | `h-7 w-12`, thumb 20px, field-supplied on/off label beside it or at the row's end, `role="switch"` |
+| Choice | One tile per option (`rounded-xl`, icon plus label); the selected tile is primary-filled and its permissions list under the group in a `bg-muted/50` well |
 
 - Every input is labelled. Placeholder is not a label.
 - Invalid: destructive border plus a 3px destructive-tinted ring; the message
@@ -676,5 +677,6 @@ them visible; fix them deliberately rather than copying them.
 
 | Date | Change |
 |------|--------|
+| 17 Dec 2026 | Documented the `choice` field control and the field-supplied switch labels (§3.2). |
 | 11 Dec 2026 | Added the content-lifecycle state diagram (§3.5.1) and the surface-selection flow (§4); linked derived state to ADR 0005. |
 | 8 Dec 2026 | First issue, verified against `744bf3f`: tokens, primitives, shell, states, accessibility and governance. |

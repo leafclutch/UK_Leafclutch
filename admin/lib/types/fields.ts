@@ -5,6 +5,8 @@
  * already enforces. It does not hold values, fetch data or render anything.
  */
 
+import type { LucideIcon } from "lucide-react"
+
 import type {
   BlockKind,
   ContentKind,
@@ -22,6 +24,13 @@ type FieldCondition = {
 export type FieldOption = {
   value: string
   label: string
+}
+
+/** One tile in a `choice` field, with the permissions it grants. */
+export type ChoiceOption = FieldOption & {
+  icon?: LucideIcon
+  /** Bullet points listed under the tiles while this option is selected. */
+  details?: readonly string[]
 }
 
 type BaseField = {
@@ -75,6 +84,19 @@ type NoteField = BaseField & {
 type SwitchField = BaseField & {
   control: "switch"
   defaultValue?: boolean
+  /** The word shown while the switch is on, for example "Active". */
+  onLabel?: string
+  /** The word shown while the switch is off, for example "Disabled". */
+  offLabel?: string
+  /** The stored boolean is the negative of the switch state (for a `disabled` flag). */
+  invert?: boolean
+}
+
+/** A small exclusive set rendered as tiled choices, with the selected one's details listed. */
+type ChoiceField = BaseField & {
+  control: "choice"
+  options: readonly ChoiceOption[]
+  defaultValue?: string
 }
 
 /** A two-state field rendered as a switch, storing one of two string values. */
@@ -167,6 +189,7 @@ export type FieldDefinition =
   | SwitchField
   | ToggleField
   | SelectField
+  | ChoiceField
   | StringListField
   | WorkingHoursField
   | SectionItemsField

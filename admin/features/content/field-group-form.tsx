@@ -88,7 +88,7 @@ export function FieldGroupForm({
             className={cn(
               "border-b last:border-b-0",
               embedded
-                ? "px-0 py-0 first:pt-0 last:pb-0"
+                ? "py-4 first:pt-0 last:pb-0"
                 : "grid gap-6 px-6 py-7 @2xl:grid-cols-[220px_minmax(0,1fr)] @2xl:gap-10 @2xl:px-8",
             )}
           >
@@ -101,7 +101,14 @@ export function FieldGroupForm({
               ) : null}
             </div>
 
-            <div className={cn("grid min-w-0 gap-6", embedded && "mt-4 gap-5 @md:grid-cols-2")}>
+            <div
+              className={cn(
+                "grid min-w-0 gap-6",
+                embedded && "mt-4 gap-5",
+                // One field fills the row: a half-width list or switch reads as a mistake.
+                embedded && group.fields.length > 1 && "@md:grid-cols-2",
+              )}
+            >
               {group.fields.map((field) => {
                 const current = getFieldValue(values, field.name)
                 const previous = isVersionView

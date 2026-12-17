@@ -1,26 +1,52 @@
+import { ShieldUser, User } from "lucide-react"
+
 import type { FieldGroup } from "@/lib/types/fields"
 
 export const USER_FIELDS: readonly FieldGroup[] = [
   {
-    title: "Account",
-    description: "Role and access for this member of staff.",
+    title: "Permissions",
     fields: [
       {
         name: "role",
         label: "Role",
-        control: "select",
+        control: "choice",
         required: true,
         options: [
-          { value: "Admin", label: "Admin" },
-          { value: "Editor", label: "Editor" },
+          {
+            value: "Admin",
+            label: "Admin",
+            icon: ShieldUser,
+            details: [
+              "Publish and approve work",
+              "Manage staff, roles and invitations",
+              "Read the audit log",
+            ],
+          },
+          {
+            value: "Editor",
+            label: "Editor",
+            icon: User,
+            details: [
+              "Edit drafts and upload media",
+              "Send work for review",
+              "Cannot publish or approve",
+            ],
+          },
         ],
-        help: "Admins can publish, approve, manage users and read the audit log. Editors can edit drafts and submit them for review.",
       },
+    ],
+  },
+  {
+    title: "Access",
+    fields: [
       {
         name: "disabled",
-        label: "Account disabled",
+        label: "Account access",
         control: "switch",
-        help: "Disabling bans sign-in and revokes every session. The last remaining admin cannot be disabled.",
+        invert: true,
+        onLabel: "Active",
+        offLabel: "Disabled",
+        help: "A disabled account cannot sign in and every session is revoked. The last remaining admin cannot be disabled.",
       },
     ],
   },

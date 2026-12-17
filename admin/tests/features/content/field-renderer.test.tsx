@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { ShieldUser, User } from "lucide-react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { PickerRecords } from "@/lib/types/pickers"
@@ -239,6 +240,36 @@ describe("text-like controls", () => {
 })
 
 describe("selection and read-only controls", () => {
+  it("renders a choice as tiled roles and lists only the selected one's permissions", async () => {
+    const onChange = vi.fn()
+    const field = text({
+      name: "role",
+      label: "Role",
+      control: "choice",
+      options: [
+        {
+          value: "Admin",
+          label: "Admin",
+          icon: ShieldUser,
+          details: ["Publish and approve work", "Read the audit log"],
+        },
+        { value: "Editor", label: "Editor", icon: User, details: ["Edit drafts and upload media"] },
+      ],
+    }) as FieldDefinition
+
+    render(<FieldRenderer field={field} value="Editor" onChange={onChange} idPrefix={ID_PREFIX} />)
+
+    expect(screen.getByRole("radiogroup", { name: "Role" })).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "Admin" })).not.toBeChecked()
+    expect(screen.getByRole("radio", { name: "Editor" })).toBeChecked()
+    expect(screen.getByText("Editor can:")).toBeInTheDocument()
+    expect(screen.getByText("Edit drafts and upload media")).toBeInTheDocument()
+    expect(screen.queryByText("Publish and approve work")).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("radio", { name: "Admin" }))
+    expect(onChange).toHaveBeenCalledWith("Admin")
+  })
+
   it("gives the select its options and normalises an empty choice to an empty string", () => {
     const onChange = vi.fn()
     const field = text({
@@ -426,6 +457,27 @@ describe("switch and toggle controls", () => {
 
     await userEvent.click(control)
     expect(onChange).toHaveBeenCalledWith(false)
+  })
+
+  it("labels the switch state and inverts a disabled-style flag", async () => {
+    const onChange = vi.fn()
+    const field = text({
+      name: "disabled",
+      label: "Account access",
+      control: "switch",
+      invert: true,
+      onLabel: "Active",
+      offLabel: "Disabled",
+    }) as FieldDefinition
+
+    render(<FieldRenderer field={field} value={false} onChange={onChange} idPrefix={ID_PREFIX} />)
+
+    const control = screen.getByRole("switch", { name: "Account access" })
+    expect(control).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByText("Active")).toBeInTheDocument()
+
+    await userEvent.click(control)
+    expect(onChange).toHaveBeenCalledWith(true)
   })
 
   it("maps a toggle to its on and off values and names the website effect", async () => {

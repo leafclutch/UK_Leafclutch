@@ -10,6 +10,7 @@ export function SwitchControl({
   disabled,
   label,
   ariaLabel,
+  wide,
   onChange,
 }: {
   id: string
@@ -19,6 +20,8 @@ export function SwitchControl({
   label: string
   /** Accessible name when no external label points at `id`, e.g. per-row switches. */
   ariaLabel?: string
+  /** Fill the row and put the switch at its end, for a field that owns a whole row. */
+  wide?: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
@@ -32,11 +35,19 @@ export function SwitchControl({
       }}
       aria-disabled={disabled || undefined}
       className={cn(
-        "flex items-center gap-3 rounded-full border bg-muted/20 px-3 py-1.5",
+        "flex items-center gap-3 border",
+        wide
+          ? "w-full justify-between rounded-xl bg-card px-4 py-2.5"
+          : "rounded-full bg-muted/20 px-3 py-1.5",
         disabled ? "cursor-not-allowed" : "cursor-pointer",
       )}
     >
-      <span className="text-sm text-muted-foreground">
+      <span
+        className={cn(
+          "min-w-0 truncate",
+          wide ? "text-[15px] font-medium text-primary" : "text-sm text-muted-foreground",
+        )}
+      >
         {label}
         {disabled ? " · Read only" : ""}
       </span>
