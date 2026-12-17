@@ -155,6 +155,10 @@ describe("the staff view", () => {
     await userEvent.click(screen.getByRole("button", { name: "Open" }))
     await waitFor(() => expect(screen.queryAllByText("Admin").length).toBeGreaterThan(0))
 
+    // The role is a list of choices, not a menu, and it reflects the fresh profile.
+    expect(screen.getByRole("radio", { name: "Admin" })).toBeChecked()
+    expect(screen.getByText("Admin can:")).toBeInTheDocument()
+
     // Change the unrelated toggle so the form is dirty, then save.
     await userEvent.click(await screen.findByRole("switch"))
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }))
@@ -214,6 +218,12 @@ describe("the invites view", () => {
 })
 
 describe("inviting a colleague", () => {
+  it("opens the invite dialog straight from the dashboard CTA link", () => {
+    render(<UsersScreen users={[user()]} invites={[]} initialInviteOpen />)
+
+    expect(screen.getByText("Invite a colleague")).toBeInTheDocument()
+  })
+
   it("sends the invitation and shows it in the list", async () => {
     renders()
 

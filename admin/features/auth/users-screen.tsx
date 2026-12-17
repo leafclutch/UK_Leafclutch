@@ -93,9 +93,12 @@ function toValues(record: AdminUser): FormValues {
 export function UsersScreen({
   users: initialUsers,
   invites: initialInvites,
+  initialInviteOpen = false,
 }: {
   users: AdminUser[]
   invites: AdminInviteWithStatus[]
+  /** Opened from the dashboard's Invite people CTA (`/users?invite=1`). */
+  initialInviteOpen?: boolean
 }) {
   const [view, setView] = useState<View>("staff")
   const [staff, setStaff] = useState<AdminUser[]>(initialUsers)
@@ -112,7 +115,7 @@ export function UsersScreen({
     email: "",
     role: "Editor",
   })
-  const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(initialInviteOpen)
   const [inviteStatus, setInviteStatus] = useState<InviteStatus | "all">("pending")
   const [query, setQuery] = useState("")
   const [pending, setPending] = useState(false)
@@ -790,10 +793,11 @@ export function UsersScreen({
                     <DetailRow label="Added">{formatDate(active.created_at)}</DetailRow>
                   </DetailRows>
 
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-4 grid grid-cols-2 gap-2">
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       disabled={pending}
                       onClick={() => {
                         setSecurityTarget(null)
@@ -806,6 +810,7 @@ export function UsersScreen({
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       disabled={pending || !active.mfa_enrolled_at}
                       title={active.mfa_enrolled_at ? undefined : "No authenticator enrolled"}
                       onClick={() => {
