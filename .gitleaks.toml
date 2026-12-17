@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test-only session secret fixture, not a real credential"
+regexes = [
+  '''test-secret-that-is-at-least-32-characters-long''',
+]
