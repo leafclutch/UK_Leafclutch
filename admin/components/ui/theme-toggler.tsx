@@ -4,7 +4,7 @@ import { useEffect, useState, type ComponentPropsWithoutRef } from "react"
 import { Moon, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export function ThemeToggler({ className, ...props }: ComponentPropsWithoutRef<"button">) {
+export function ThemeToggler({ className, onClick, ...props }: ComponentPropsWithoutRef<"button">) {
   const [isDark, setIsDark] = useState(false)
 
   useEffect(() => {
@@ -27,7 +27,15 @@ export function ThemeToggler({ className, ...props }: ComponentPropsWithoutRef<"
   }
 
   return (
-    <button type="button" onClick={toggleTheme} className={cn(className)} {...props}>
+    <button
+      type="button"
+      onClick={(event) => {
+        onClick?.(event)
+        toggleTheme()
+      }}
+      className={cn(className)}
+      {...props}
+    >
       {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
       <span className="sr-only">Toggle colour theme</span>
     </button>

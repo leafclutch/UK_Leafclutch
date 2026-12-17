@@ -83,7 +83,7 @@ test.describe("a signed-in session", () => {
     await previewSignIn(page)
     const before = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 
-    await page.getByRole("button", { name: "Toggle colour theme" }).click()
+    await page.getByRole("button", { name: "Toggle theme" }).click()
     await expect
       .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
       .toBe(true)
