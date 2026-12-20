@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+:root {
+  --background: #eef2f7;
+  --foreground: #000000;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-ice-blue: #b8d5e6;
+  --font-inter: var(--font-inter);
+  --font-jakarta: var(--font-plus-jakarta-sans);
+
+  --color-primary: #0c1b48;
+  --color-primary-dark: #0a2b85;
+  --color-accent: #11f60a;
+
+  --color-text-dark: #111827;
+  --color-text-medium: #4b5563;
+  --color-text-light: #bfbfbf;
+}
+
+@utility flex-center {
+  @apply flex items-center justify-center;
+}
+
+@utility masked-img {
+  mask-image: url("/mask.png");
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: 50%;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-full border-2 border-transparent
+      px-5 py-2 min-h-11 text-sm font-semibold transition-all
+      hover:cursor-pointer motion-safe:hover:-translate-y-0.5
+      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-dark
+      disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white;
+  }
+
+  .btn-invert {
+    @apply bg-white text-primary;
+  }
+
+  .btn-accent {
+    @apply bg-accent text-primary;
+  }
+
+  .btn-outline {
+    @apply border-primary text-primary;
+  }
+
+  .glass-blur {
+    @apply bg-white/20 backdrop-blur-md border-b border-white/10 shadow-sm;
+  }
+
+  .section-padding {
+    @apply px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-24;
+  }
+
+  .section-inner {
+    @apply mx-auto max-w-6xl;
+  }
+
+  .hero-heading-text {
+    @apply text-4xl font-extrabold leading-tight tracking-wide sm:text-5xl lg:text-7xl;
+  }
+
+  .input-field {
+    @apply w-full 2xl:text-4xl md:text-3xl text-xl placeholder:font-bold placeholder:tracking-tighter border-b border-white/40 bg-transparent px-0 py-3 text-white;
+
+    &::placeholder {
+      @apply text-text-light;
+    }
+
+    &:focus-visible {
+      @apply border-white outline-none;
+    }
+  }
+
+  .input-field-textarea {
+    @apply border-white/40 bg-white/5 px-3;
+  }
+
+  .input-radio-button {
+    @apply border-white/40 hover:border-white bg-white/5 flex min-h-11 cursor-pointer items-center rounded-full border px-4 py-2 text-sm font-medium transition-colors;
+
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), sans-serif;
+}
