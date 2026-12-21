@@ -1,0 +1,20 @@
+@media (forced-colors: none) {
+  [data-sonner-toaster][data-sonner-theme="dark"],
+  [data-sonner-toaster][data-sonner-theme="light"] {
+    --normal-bg: var(--popover, var(--background));
+    --normal-text: var(--popover-foreground, var(--foreground));
+    --normal-border: var(--border);
+    --normal-bg-hover: var(--accent);
+    --normal-border-hover: var(--ring);
+    --border-radius: var(--radius-xl);
+    font-family: var(--font-sans, system-ui, sans-serif);
+  }
+}
+
+/* Long messages wrap in full instead of ellipsizing or clamping to two lines. */
+[data-sonner-toast][data-styled="true"] [data-title] {
+  display: block;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
