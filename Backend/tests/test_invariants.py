@@ -1,7 +1,10 @@
 from sqlalchemy import text
 
 from app.db.ids import uuid7
-from app.db.public_reads import PUBLIC_PROJECTS_SQL, PUBLIC_PROOF_ITEMS_SQL
+from app.features.public_site.published import (
+    published_projects_query,
+    published_proof_items_query,
+)
 from migrations.guards import APP_TABLES
 from tests.conftest import (
     create_auth_user,
@@ -77,7 +80,7 @@ async def test_project_publish_requires_approval_then_succeeds(db) -> None:
         text("UPDATE projects SET published_version_id = :version WHERE id = :id"),
         {"version": version_id, "id": project_id},
     )
-    assert len((await db.execute(text(PUBLIC_PROJECTS_SQL))).all()) == 1
+    assert len((await db.execute(published_projects_query())).all()) == 1
 
 
 async def test_proof_item_publish_requires_approval_then_succeeds(db) -> None:
@@ -89,7 +92,7 @@ async def test_proof_item_publish_requires_approval_then_succeeds(db) -> None:
             text("UPDATE proof_items SET published_version_id = :version WHERE id = :id"),
             {"version": version_id, "id": item_id},
         )
-    assert len((await db.execute(text(PUBLIC_PROOF_ITEMS_SQL))).all()) == 0
+    assert len((await db.execute(published_proof_items_query())).all()) == 0
 
     evidence_id = await create_private_media(db)
     await db.execute(
@@ -103,7 +106,7 @@ async def test_proof_item_publish_requires_approval_then_succeeds(db) -> None:
         text("UPDATE proof_items SET published_version_id = :version WHERE id = :id"),
         {"version": version_id, "id": item_id},
     )
-    rows = (await db.execute(text(PUBLIC_PROOF_ITEMS_SQL))).all()
+    rows = (await db.execute(published_proof_items_query())).all()
     assert [row[0] for row in rows] == [item_id]
 
 
@@ -142,13 +145,13 @@ async def test_expired_approval_is_hidden_from_public_project_and_proof_reads(db
         text("UPDATE proof_items SET published_version_id = :version WHERE id = :id"),
         {"version": proof_version_id, "id": proof_id},
     )
-    assert len((await db.execute(text(PUBLIC_PROJECTS_SQL))).all()) == 1
-    assert len((await db.execute(text(PUBLIC_PROOF_ITEMS_SQL))).all()) == 1
+    assert len((await db.execute(published_projects_query())).all()) == 1
+    assert len((await db.execute(published_proof_items_query())).all()) == 1
     await db.execute(
         text("UPDATE approvals SET expires_on = CURRENT_DATE - 1")
     )
-    assert len((await db.execute(text(PUBLIC_PROJECTS_SQL))).all()) == 0
-    assert len((await db.execute(text(PUBLIC_PROOF_ITEMS_SQL))).all()) == 0
+    assert len((await db.execute(published_projects_query())).all()) == 0
+    assert len((await db.execute(published_proof_items_query())).all()) == 0
 
 
 async def test_legal_approver_must_differ_and_publish_requires_approval(db) -> None:
@@ -231,6 +234,141 @@ async def test_application_table_count_is_27(db) -> None:
     ))
     assert tables == set(APP_TABLES)
     assert len(tables) == 27
+
+
+async def test_followup_indexes_and_existing_public_partial_indexes(db) -> None:
+    ordered_tables = (
+        "faqs",
+        "products",
+        "projects",
+        "proof_items",
+        "service_categories",
+        "services",
+    )
+    expected = {
+        "ix_media_live_created_at": (
+            "media",
+            "CREATE INDEX ix_media_live_created_at ON public.media "
+            "USING btree (created_at DESC, id DESC) "
+            "WHERE (deleted_at IS NULL)",
+        ),
+        "ix_enquiries_created_at": (
+            "enquiries",
+            "CREATE INDEX ix_enquiries_created_at ON public.enquiries "
+            "USING btree (created_at DESC, id DESC)",
+        ),
+    }
+    for table in ordered_tables:
+        expected[f"ix_{table}_live_order"] = (
+            table,
+            f"CREATE INDEX ix_{table}_live_order ON public.{table} "
+            "USING btree (published_sort_order, id) "
+            "WHERE (deleted_at IS NULL)",
+        )
+        expected[f"ix_{table}_published_order"] = (
+            table,
+            f"CREATE INDEX ix_{table}_published_order ON public.{table} "
+            "USING btree (published_sort_order) "
+            "WHERE ((published_version_id IS NOT NULL) "
+            "AND (deleted_at IS NULL))",
+        )
+
+    rows = (
+        await db.execute(
+            text(
+                "SELECT indexname, tablename, indexdef FROM pg_indexes "
+                "WHERE schemaname = 'public' "
+                "AND indexname = ANY(CAST(:names AS text[]))"
+            ),
+            {"names": list(expected)},
+        )
+    ).all()
+    actual = {name: (table, definition) for name, table, definition in rows}
+    assert actual == expected
+
+
+async def test_product_version_author_is_nullable_user_fk(db) -> None:
+    column = (
+        await db.execute(
+            text(
+                "SELECT is_nullable, udt_name FROM information_schema.columns "
+                "WHERE table_schema = 'public' "
+                "AND table_name = 'product_versions' "
+                "AND column_name = 'author_id'"
+            )
+        )
+    ).one_or_none()
+    assert column is not None
+    assert column.is_nullable == "YES"
+    assert column.udt_name == "uuid"
+
+    fk = (
+        await db.execute(
+            text(
+                "SELECT con.conname, pg_get_constraintdef(con.oid) AS definition "
+                "FROM pg_constraint con "
+                "JOIN pg_attribute att ON att.attrelid = con.conrelid "
+                "AND att.attnum = ANY(con.conkey) "
+                "WHERE con.conrelid = 'public.product_versions'::regclass "
+                "AND con.contype = 'f' AND att.attname = 'author_id'"
+            )
+        )
+    ).one_or_none()
+    assert fk is not None
+    assert fk.conname == "product_versions_author_id_fkey"
+    assert fk.definition == (
+        "FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE RESTRICT"
+    )
+
+    product_id = uuid7()
+    await db.execute(
+        text("INSERT INTO products (id, slug) VALUES (:id, :slug)"),
+        {"id": product_id, "slug": f"author-fk-{product_id.hex}"},
+    )
+    legacy_version_id = uuid7()
+    await db.execute(
+        text(
+            "INSERT INTO product_versions "
+            "(id, product_id, version_number, name, summary, author_id) "
+            "VALUES (:id, :product, 1, 'Legacy', 'Summary', NULL)"
+        ),
+        {"id": legacy_version_id, "product": product_id},
+    )
+    author_id = await create_user(db)
+    authored_version_id = uuid7()
+    await db.execute(
+        text(
+            "INSERT INTO product_versions "
+            "(id, product_id, version_number, name, summary, author_id) "
+            "VALUES (:id, :product, 2, 'Authored', 'Summary', :author)"
+        ),
+        {
+            "id": authored_version_id,
+            "product": product_id,
+            "author": author_id,
+        },
+    )
+    async with expect_db_error(db, "product_versions_author_id_fkey"):
+        await db.execute(
+            text(
+                "INSERT INTO product_versions "
+                "(id, product_id, version_number, name, summary, author_id) "
+                "VALUES (:id, :product, 3, 'Unknown', 'Summary', :author)"
+            ),
+            {
+                "id": uuid7(),
+                "product": product_id,
+                "author": uuid7(),
+            },
+        )
+    async with expect_db_error(db, "append-only"):
+        await db.execute(
+            text(
+                "UPDATE product_versions SET author_id = :author "
+                "WHERE id = :id"
+            ),
+            {"author": author_id, "id": authored_version_id},
+        )
 
 
 async def test_custom_auth_tables_are_removed(db) -> None:

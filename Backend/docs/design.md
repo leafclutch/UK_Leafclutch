@@ -25,7 +25,7 @@ The build starts only when each gate has an approved artifact. No feature implem
 
 | Gate | Artifact | Done when |
 |---|---|---|
-| 0. Data | `Backend/docs/schema.md`, `Backend/docs/adr/` | 27 tables, RLS 27, five migrations at head `b4e7c2a9d1f5`. Complete. |
+| 0. Data | `Backend/docs/schema.md`, `Backend/docs/adr/` | 27 tables, RLS 27, seven migrations at head `334652d7d6c9`. Complete. |
 | 1. Backend application design | this document | Architecture, API style, security and build order approved. |
 | 2. API contract | `Backend/docs/api.md` plus OpenAPI 3.1 | Every endpoint has request, response, errors, auth and role rules; examples cover the critical success and failure flows in the guide and key OpenAPI operations; the OpenAPI validator and `tests/test_openapi_contract.py` pass. |
 | 3. Operations | `Backend/docs/deployment.md` plus an ADR | Self-hosted FastAPI host, environments, domains, secrets, CI, backups, restore test and monitoring approved. |
@@ -83,6 +83,7 @@ Supabase Auth is the identity provider (ADR 0007), reached only from the Next.js
 - Sessions: the Supabase session settings in `docs/deployment.md` configure the inactivity timeout, timebox and JWT lifetime. The timebox is effective at refresh plus up to one JWT lifetime, so it is not a hard 7-day cut-off. FastAPI enforces the hard 12-hour idle boundary from `users.last_seen_at` and returns `401 session_idle` when it is absent or older than 12 hours. `/auth/session` initialises `last_seen_at` when absent and refreshes it on sign-in. There is no custom session table and FastAPI does not read `auth.sessions` for the session response.
 - Invites are app-managed for seven days and sent through the Resend outbox. Acceptance creates a confirmed Supabase user through the Admin API, inserts the profile and marks the invite accepted. Supabase's invite email is not used; `mailer_otp_exp` stays at one hour for password reset. Admins list invites by derived status (`pending`, `accepted`, `expired`, `revoked`), with `q` and cursor pagination; the token hash is never returned.
 - Disabling a user sets `users.disabled_at`, bans the Supabase user and calls `public.revoke_user_sessions(uuid)`, a `SECURITY DEFINER` function that deletes their `auth.sessions` rows as the migration role. Enabling clears the ban and `disabled_at`. There is no admin sign-out-all endpoint.
+- An Admin can change a staff display name through `PATCH /admin/users/{id}` alongside role/disabled; the shared display-name rule trims, requires 1–200 characters, rejects ASCII controls and accepts normal Unicode. The audit action is `user.name_change` with metadata only (no old or new name), and a name-only change does not trigger the last-Admin guard.
 - The first Admin is created by `scripts/create_admin.py` through the Supabase Admin API and a profile insert; no TOTP encryption key exists.
 
 Decision **D-AUTH-PROVIDER** is closed: Supabase Auth, not custom credential handling. Decision **D-AUTH-TRANSPORT** is revised and closed: the BFF owns the HttpOnly cookies between browser and BFF, and forwards a Bearer JWT to FastAPI. Supabase tokens are never exposed to browser JavaScript, but they are held in an HttpOnly cookie rather than a server-side store; a dedicated store is future hardening. A FastAPI cookie session, CSRF token and custom login/MFA/reset endpoints are removed.
@@ -108,7 +109,7 @@ The API is REST over JSON, versioned under `/api/v1`. FastAPI generates OpenAPI 
 
 - **Errors:** `{ "error": { "code": "...", "message": "...", "fields": { ... }, "request_id": "..." } }`. Field errors are safe and user-facing; internal details never leave the server.
 - **Status codes:** 200/201 for success, 204 for empty success, 400 malformed, 401 unauthenticated or idle/invalid token, 403 role, disabled user or missing `aal2`, 404 not found, 409 version/state/email conflict, 422 validation, 429 from the public enquiry limiter only (Cloudflare edge rules can also return 429 before FastAPI), 503 dependency unavailable with a direct email fallback for enquiries.
-- **Pagination:** cursor-based `{ items, next_cursor }` for admin lists and enquiries; public arrays are bounded.
+- **Pagination:** cursor-based `{ items, next_cursor }` for admin lists and enquiries; admin content lists use keyset paging over the collection adapter's declared order (ordered collections `(published_sort_order, id)`, page sections `(position, id)`, legal pages by fixed rank then `id`, site settings `(settings_key, id)`, default fallback `(id,)`), with invalid cursors returning `422 validation_error` on `cursor`; public arrays are bounded.
 - **Concurrency:** drafts carry a version number; `If-Match` or an explicit version field rejects a stale save with 409.
 - **Idempotency:** publish and approval are guarded by state and unique constraints. Phase 1 has no general idempotency-key store; the enquiry form prevents double-submit and rate limits apply. Add a small key table if duplicate enquiries appear in practice.
 - **Auth and roles:** FastAPI requires a valid Supabase Bearer token on every non-public endpoint. Every admin endpoint checks Admin or Editor on the server and requires `aal2`; enquiries are Admin-only. Public endpoints never expose drafts, users, evidence or audit rows.
@@ -122,10 +123,10 @@ The API is REST over JSON, versioned under `/api/v1`. FastAPI generates OpenAPI 
 | Auth | `GET /auth/invites/{token}`, `POST /auth/invites/accept`, `POST /auth/session`, `GET /auth/me`, `POST /auth/audit` | Invite acceptance creates the Supabase user; `POST /auth/session` registers a successful BFF sign-in and returns the profile; `POST /auth/audit` records BFF-only failures with `X-BFF-Secret`. Sign-in, TOTP, reset, logout and cookies are BFF/Supabase, not FastAPI. |
 | Public content | `GET /public/site`, `GET /public/landing`, `GET /public/legal/{key}` | Published only; the layout fetches `/public/site`, the page fetches landing or legal content. |
 | Public enquiries | `POST /public/enquiries` | Honeypot, Turnstile, rate limit, validation, commit, outbox. |
-| Admin content | `/admin/content/{collection}` and `/admin/content/{collection}/{id}` for sections, services, categories, projects, proof, FAQs, legal pages, products, settings; legal/product approve actions | List/read/create, new draft version, submit review, publish, unpublish, versions, rollback, soft delete. Collection names match the schema. |
+| Admin content | `/admin/content/{collection}` and `/admin/content/{collection}/{id}` for sections, services, categories, projects, proof, FAQs, legal pages, products, settings; legal/product approve actions | List/read/create, new draft version, submit review, publish, unpublish, versions, rollback, soft delete (Admin any currently unpublished non-fixed item; Editor own draft that is not currently published). Collection names match the schema. |
 | Admin ordering | `POST /admin/content/{collection}/order` | Collection-level Publish order. |
 | Admin approvals | `GET/POST /admin/approvals`, `POST /admin/approvals/{id}/revoke` | Version-scoped client proof; private evidence. |
-| Admin media | `POST /admin/media/uploads`, `POST /admin/media`, `PATCH /admin/media/{id}`, signed URL | Presigned upload, alt text, visibility; private evidence never becomes public. |
+| Admin media | `POST /admin/media/uploads`, `POST /admin/media`, `GET/PATCH/DELETE /admin/media/{id}`, signed URL | Presigned upload, alt text, visibility; private evidence never becomes public. Delete: Admin any live unreferenced upload, Editor only their own unreferenced upload. |
 | Admin enquiries | `GET /admin/enquiries`, `GET/PATCH /admin/enquiries/{id}`, notes, export, delete | Admin only; delete is hard and cascades notes/outbox. |
 | Admin users | `GET /admin/users`, `GET /admin/users/invites`, `GET/PATCH /admin/users/{id}`, `POST /admin/users/invites`, `POST /admin/users/invites/{id}/resend`, `DELETE /admin/users/invites/{id}`, `POST /admin/users/{id}/password-reset`, `POST /admin/users/{id}/mfa/reset` | Admin-only and `aal2`; invite list filters `pending`, `accepted`, `expired`, `revoked` and never exposes the token hash; last-Admin rule enforced in service and database; disabling bans and deletes Supabase sessions. |
 | Admin audit | `GET /admin/audit` | Read-only, 12-month retention, no PII. |
@@ -161,15 +162,15 @@ Admin: `/admin/login`, `/admin/mfa`, `/admin/accept-invite`, `/admin/reset-passw
 - Supabase sign-in, TOTP challenge/enrolment, invite acceptance, password reset, account/MFA.
 - Dashboard: recent enquiries, drafts in review, approvals expiring.
 - Content lists with status, last changed by/when, filters and reorder.
-- Content editor: draft and published tabs, section-specific forms from the Pydantic payload contract, preview, save draft, submit review, publish/unpublish, version history and rollback, delete (Admin).
+- Content editor: draft and published tabs, section-specific forms from the Pydantic payload contract, preview, save draft, submit review, publish/unpublish, version history and rollback, delete (Admin any currently unpublished non-fixed item; Editor their own draft that is not currently published).
 - Approvals: record, evidence upload, expiry and revoke.
-- Media library: upload, alt text required for public images, usage, private evidence.
+- Media library: upload, alt text required for public images, usage, private evidence, delete (Admin any live unreferenced upload; Editor their own unreferenced upload; `409 media_in_use` while referenced).
 - Enquiries: list, filters, status, notes, first reply, export, hard delete.
-- Users: invite, role, disable, password reset, factor reset, last-Admin guard.
+- Users: invite, display name, role, disable, password reset, factor reset, last-Admin guard.
 - Settings: company, contact, hours, footer links, SEO defaults; draft and publish.
 - Audit: read-only.
 
-Every screen defines empty, loading, error, success and permission states. Editors see no publish/delete controls and the server rejects those actions anyway.
+Every screen defines empty, loading, error, success and permission states. Editors see no publish controls and no delete control for content they do not own or that is currently published or in review, or for media uploaded by someone else or an unrecorded uploader; the server rejects those actions anyway.
 
 ### 5.5 Design system
 
@@ -180,7 +181,7 @@ The brand guide and assets are required inputs. Do not invent colours, fonts or 
 - States: hover, focus-visible, active, disabled, loading, success, error; visible focus ring on every control.
 - Accessibility: WCAG 2.2 AA, semantic headings, keyboard support, screen-reader labels, error announcement, reduced motion, 44px targets.
 - Performance: server components by default, minimal client JavaScript, next/image, font subsetting, LCP < 2.5s, CLS < 0.1, TBT ≤ 200ms.
-- SEO: `lang="en-GB"`, one H1, unique title and meta description, Open Graph, Organization/Service/FAQ JSON-LD, sitemap and robots, hreflang to the Nepal site.
+- SEO: `lang="en-GB"`, one H1, unique title and meta description, Open Graph, Organization/Service/FAQ JSON-LD, sitemap and robots, hreflang to the Nepal site. The public content reads return `seo.default_social_image_url`, an absolute Storage URL for `og:image`; the frontend uses it as-is rather than rebuilding the path.
 
 ### 5.6 Content inputs
 
@@ -190,28 +191,30 @@ Before public UI build: approved landing copy, service categories and services, 
 
 Use deep modules: a small interface, substantial behaviour behind it, tested through the same seam. API routers stay thin; workflow sits in services; the database guards remain the last line.
 
-FastAPI modules:
+FastAPI code is organised as feature packages under `app/features/<feature>/`. Each package owns its router, schemas and use cases; shared infrastructure stays in `app/core`, `app/db` (including `app/db/models`), and `app/adapters`.
 
 - `auth`: Supabase JWT verification, profile resolution, invite acceptance, profile status and admin-only MFA resets. Interface: `current_staff(token)`, `require_role(...)`, `accept_invite(token, password)`, `record_auth_event(...)`. Supabase Auth itself owns credentials, TOTP and sessions.
-- `users`: invite, role, disable/enable, password-reset link, factor reset. Interface: `invite`, `resend`, `revoke_invite`, `set_role`, `set_disabled`, `reset_password`, `reset_mfa`.
-- `content`: identity + version reads and writes, collection rules. Interface: create draft, save version, list versions, get draft/published.
-- `publishing`: validate, publish, unpublish, rollback, order. Interface: publish(item, version, actor), unpublish, rollback.
-- `approvals`: record, revoke, active/expired checks. Interface: require_active(subject), record, revoke.
-- `media`: upload metadata, alt text, visibility, signed URLs. Adapter: storage.
-- `enquiries`: validate, anti-spam, persist, export, delete. Interface: submit, list, update, delete.
+- `users`: invite, display name, role, disable/enable, password-reset link, factor reset and the staff/pending-invite summary. Interface: `invite`, `resend`, `revoke_invite`, `update_user`, `reset_password`, `reset_mfa`, `get_staff_summary`.
+- `content`: identity + version reads and writes, collection declarations, shared content invariants and publish/unpublish/rollback/order, plus the content pipeline and review-queue summary. `workflow.py` owns the complete mutation sequence (lock, version store, pointer/state transition, audit, commit, detail, revalidation); `queries.py` is the separate read interface over explicit `records.py` helpers; `invariants.py` owns payload discriminator, category, Media-reference, publication-gate and reference blockers; the collection adapters declare the list order and keyset cursor key consumed by list reads and order responses; `admin_contract.py` emits the Admin collection descriptor. Interface: `workflow` mutations, read use cases, `get_content_summary`.
+- `approvals`: record, revoke, active/expired checks and the active/expiring summary; live private proof-evidence validation is delegated to shared Media rules in `app/db/media_rules.py`. Interface: require_active(subject), record, revoke, `get_approvals_summary`.
+- `media`: complete lifecycle operations (presigned upload, verified completion, visibility move with compensation, soft delete against one reference map with Admin any live unreferenced row / Editor own-upload ownership check, reconciliation and repair), live public/private Media preconditions reused by content, approvals and public reads, database-guard error translation, signed URLs and Media summary counts. `lifecycle.py` owns the operations, `references.py` derives the reference map from collection declarations plus approval evidence, shared Media rules live in `app/db/media_rules.py`, and the storage adapter stays behind the lifecycle. Adapter: storage.
+- `enquiries`: validate, anti-spam, persist, export, delete and the Admin-only aggregate summary; Enquiry consent-version and published Service reads go through `public_site.published`. Interface: submit, list, update, delete, `get_enquiries_summary`.
 - `outbox`: enqueue and deliver. Adapter: email sender.
-- `settings`, `audit`: focused interfaces; no pass-through modules.
+- `public_site`: published-only landing, Site settings and Legal page reads behind one published-read seam. The seam owns published-version joins, the active/unexpired Approval record gate, the shared approved Legal-version gate, live public Media resolution, collection payload identity/Media-field declarations and omit-and-log hydration; `landing.py`, `site.py` and `legal.py` are thin page projections over it. It also serves Enquiry's approved privacy-version and published Service-title reads.
+- `audit`: append-only audit writes, retention, the bounded read, dashboard activity counts and the recent activity list.
+- `dashboard`: role-gated composition of feature-owned summary models. It decides which summary interfaces an Admin or Editor may call and assembles the data-only response; it owns no feature query or rule.
+- `health`: focused liveness and readiness read interfaces.
 
 External adapters: `EmailSender` (Resend or console in development), `Storage` (Supabase or local fake), `TurnstileVerifier`, `SupabaseAdmin` (secret-key calls for user creation, ban and factor reset), `Clock` for expiry tests, `AuditWriter`. Introduce an adapter only where a real second implementation exists (test/dev or provider swap). Do not wrap SQLAlchemy in a second generic repository layer.
 
-Next.js modules: generated API client, auth/session, admin feature modules, design system, preview, public section renderers and the enquiry form. The frontend does not reimplement approval, publishing or role rules; it renders the API's answers and errors.
+Next.js modules: generated API client, auth/session, admin feature modules, design system, preview, public section renderers and the enquiry form. Admin mutations use one server action shell (`Frontend/src/lib/admin/action-shell.ts`) for same-origin/session preconditions, FormData decoding, typed service calls, error-envelope mapping and success redirect/revalidation; route `actions.ts` files are small input adapters. The Frontend collection model, labels, dashboard groups, create templates and starter payloads are generated from `Backend/docs/content-collections.json` (emitted from backend collection declarations); `pnpm api:check` and a backend contract test fail on drift. The frontend does not reimplement approval, publishing or role rules; local checks stay limited to JSON syntax/discriminator parsing and browser upload preflight.
 
 ## 7. Security, privacy and compliance
 
 - HTTPS only, HSTS, CSP, no framing, no MIME sniffing, strict referrer policy; admin and preview noindex.
 - Supabase password hashing and TOTP factors; the BFF owns an HttpOnly session cookie; FastAPI verifies JWTs and never sees a password, TOTP secret or refresh token; hard 12-hour idle boundary from `last_seen_at`; last-Admin protection; BFF failed-login throttle and Supabase auth rate limits.
 - Turnstile, honeypot and a server rate limit on enquiries; validation in the browser and again on the server.
-- Uploads checked for type and size; public alt text required; proof evidence private and signed. Completion verifies the stored size and type; visibility moves copy, commit and remove the old copy with compensation, and `scripts/reconcile_media_storage.py` repairs an interrupted move. Editorial media references are guarded in the database against a concurrent soft delete.
+- Uploads checked for type and size; public alt text required; proof evidence private and signed. Completion verifies the stored size and type; visibility moves copy, commit and remove the old copy with compensation, and `scripts/reconcile_media_storage.py` repairs an interrupted move. Editorial media references are guarded in the database against a concurrent soft delete. Media soft delete checks the Admin role or Editor uploader ownership in the lifecycle before the reference map; another or null uploader returns `403 forbidden` and referenced media returns `409 media_in_use`.
 - Server-only database access; no Supabase Data API; RLS deny-by-default; the API connects as the dedicated `leafclutch_api` login role with `BYPASSRLS` and only the documented `public` DML plus `EXECUTE` on `public.revoke_user_sessions(uuid)`; migrations run as the `postgres`/owner role.
 - Secrets in environment or secret manager; never in the repository, browser code or logs.
 - Audit log append-only, 12 months, no message contents, note bodies, raw email addresses, hashes, tokens or secrets.
@@ -221,7 +224,7 @@ Next.js modules: generated API client, auth/session, admin feature modules, desi
 
 ## 8. Testing and quality
 
-- Backend: 50 tests (23 database invariants, 3 payload schema, 1 health, 23 contract) plus future API tests with `httpx.AsyncClient`: service tests, role checks, anonymous-read denial, bearer/JWKS/`aal2`/idle-session flows, invite acceptance/listing, session email sync, enquiry validation/spam/rate limits, outbox retry and retention. Real Postgres; transactional rollback; local `auth.users` stub.
+- Backend: 544 pytest tests against real local PostgreSQL: database invariants and schema guards, payload/configuration/health/readiness checks, OpenAPI and collection/workflow contracts, auth/session/JWT/invites, staff lifecycle including display-name editing, public content reads, enquiries and outbox, admin content/collections/projects/proof/products, follow-up deletion ownership, indexes and keyset pagination, media references and storage adapters, audit, retention, observability and request logging. Transactional rollback; local `auth.users` stub; no Supabase, Cloudflare, Resend or Sentry calls.
 - Contract: OpenAPI validates; `tests/test_openapi_contract.py` checks the collection union, envelopes, anonymous operations, bearer/BFF security, admin MFA annotations, schema shapes and tags/responses. A Postman collection can add runnable assertions without becoming a second contract. The frontend team generates the TypeScript client from the spec.
 - Frontend team: Playwright for the public enquiry and admin publish flows; axe for WCAG 2.2 AA; Lighthouse at 375px and 1366px; browser matrix from the PRD.
 - CI: GitHub Actions runs backend lint, type-check, pytest, migration/drift check, contract validation, secret scanning and dependency alerts. Frontend CI belongs to the frontend team.

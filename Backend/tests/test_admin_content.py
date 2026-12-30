@@ -152,6 +152,8 @@ async def test_editor_lists_the_fixed_sections_in_position_order(
     assert all(item["collection"] == "page-sections" for item in body["items"])
     assert all(item["slug"] is None for item in body["items"])
     assert all(item["published_version_id"] is None for item in body["items"])
+    assert all(item["created_by"] is None for item in body["items"])
+    assert all(item["updated_by"] is None for item in body["items"])
 
 
 async def test_read_shows_the_identity_without_a_draft_or_published_version(
@@ -171,6 +173,8 @@ async def test_read_shows_the_identity_without_a_draft_or_published_version(
     assert body["draft"] is None
     assert body["published"] is None
     assert body["approval"] is None
+    assert body["created_by"] is None
+    assert body["updated_by"] is None
 
 
 async def test_aal1_staff_must_verify_the_second_factor(api, db_session, keypair) -> None:
@@ -435,7 +439,7 @@ async def test_submit_review_and_editing_again(
     assert audit[1]["changes"].find("Edited") == -1
 
 
-async def test_editor_cannot_publish_unpublish_rollback_order_or_delete(
+async def test_editor_cannot_publish_unpublish_rollback_or_order(
     api, db_session, keypair
 ) -> None:
     private_key, _ = keypair
@@ -459,9 +463,11 @@ async def test_editor_cannot_publish_unpublish_rollback_order_or_delete(
     )
     delete = await api.client.delete(f"{CONTENT}/{hero}", headers=headers)
 
-    for response in (publish_response, unpublish, rollback, order, delete):
+    for response in (publish_response, unpublish, rollback, order):
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "forbidden"
+    assert delete.status_code == 409
+    assert delete.json()["error"]["code"] == "invalid_state"
     audit = await content_audit(db_session)
     assert [row["action"] for row in audit] == ["content.draft"]
     assert audit[0]["entity_id"] == hero
@@ -741,7 +747,7 @@ async def test_create_is_refused_for_the_fixed_collection(
 async def test_configured_revalidation_hook_runs_after_publish_unpublish_and_rollback(
     api, db_session, keypair
 ) -> None:
-    from app.api.deps import get_revalidator
+    from app.features.content.dependencies import get_revalidator
     from app.main import app
 
     private_key, _ = keypair
@@ -790,7 +796,7 @@ async def test_unconfigured_revalidation_is_a_logged_noop(
     await save_draft(api, hero, headers, headline="No hook")
 
     with caplog.at_level(
-        logging.INFO, logger="app.services.revalidation"
+        logging.INFO, logger="app.features.content.revalidation"
     ):
         response = await publish(api, hero, headers)
 

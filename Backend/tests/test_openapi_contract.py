@@ -7,10 +7,10 @@ import yaml
 from openapi_spec_validator import OpenAPIV31SpecValidator
 from pydantic import ValidationError
 
-from app.schemas.admin_content import (
+from app.features.approvals.schemas import ApprovalCreate
+from app.features.content.schemas import (
     COLLECTION_DATA_MODELS,
     COLLECTIONS,
-    ApprovalCreate,
     ContentCreate,
     ContentDraftUpdate,
     ContentVersion,
@@ -217,12 +217,10 @@ def test_admin_operations_declare_required_roles(spec: dict) -> None:
         ("/api/v1/admin/content/{collection}/{id}/unpublish", "post"),
         ("/api/v1/admin/content/{collection}/{id}/rollback", "post"),
         ("/api/v1/admin/content/{collection}/order", "post"),
-        ("/api/v1/admin/content/{collection}/{id}", "delete"),
         ("/api/v1/admin/legal-pages/{id}/approve", "post"),
         ("/api/v1/admin/products/{id}/approve", "post"),
         ("/api/v1/admin/approvals", "post"),
         ("/api/v1/admin/approvals/{id}/revoke", "post"),
-        ("/api/v1/admin/media/{id}", "delete"),
         ("/api/v1/admin/enquiries/{id}", "delete"),
         ("/api/v1/admin/enquiries/{id}", "patch"),
         ("/api/v1/admin/users", "get"),
@@ -242,13 +240,78 @@ def test_admin_operations_declare_required_roles(spec: dict) -> None:
     editor_allowed = [
         ("/api/v1/admin/content/{collection}", "get"),
         ("/api/v1/admin/content/{collection}", "post"),
+        ("/api/v1/admin/content/{collection}/{id}", "delete"),
         ("/api/v1/admin/content/{collection}/{id}/draft", "put"),
         ("/api/v1/admin/content/{collection}/{id}/submit", "post"),
+        ("/api/v1/admin/media/{id}", "delete"),
         ("/api/v1/admin/media/uploads", "post"),
         ("/api/v1/admin/preview/{collection}/{id}", "get"),
     ]
     for path, method in editor_allowed:
         assert spec["paths"][path][method]["x-required-role"] == "Editor/Admin", path
+
+
+def test_content_delete_contract(spec: dict) -> None:
+    operation = spec["paths"]["/api/v1/admin/content/{collection}/{id}"]["delete"]
+    assert operation["x-required-role"] == "Editor/Admin"
+    assert operation["x-requires-mfa"] is True
+    assert set(operation["responses"]) >= {"204", "401", "403", "404", "409"}
+    description = operation["description"]
+    for phrase in (
+        "created_by",
+        "draft_state",
+        "in_review",
+        "fixed",
+        "category_in_use",
+    ):
+        assert phrase in description, phrase
+
+    summary = spec["components"]["schemas"]["ContentItemSummary"]
+    created_by = summary["properties"]["created_by"]
+    assert created_by["oneOf"] == [
+        {"$ref": "#/components/schemas/UserSummary"},
+        {"type": "null"},
+    ]
+    assert "created_by" not in summary["required"]
+
+
+def test_cursor_parameter_describes_keyset_pagination(spec: dict) -> None:
+    cursor = spec["components"]["parameters"]["Cursor"]
+    assert cursor["name"] == "cursor"
+    assert cursor["in"] == "query"
+    assert cursor["schema"] == {"type": "string"}
+    description = cursor["description"]
+    for phrase in ("Opaque", "keyset cursor", "next_cursor", "not an offset"):
+        assert phrase in description, phrase
+
+
+def test_forbidden_response_describes_ownership_refusals(spec: dict) -> None:
+    description = spec["components"]["responses"]["Forbidden"]["description"]
+    for phrase in (
+        "Wrong role",
+        "disabled user",
+        "missing aal2",
+        "content draft creator",
+        "media uploader",
+    ):
+        assert phrase in description, phrase
+
+
+def test_media_delete_contract(spec: dict) -> None:
+    operation = spec["paths"]["/api/v1/admin/media/{id}"]["delete"]
+    assert operation["x-required-role"] == "Editor/Admin"
+    assert operation["x-requires-mfa"] is True
+    assert set(operation["responses"]) >= {"204", "401", "403", "404", "409"}
+    description = operation["description"]
+    for phrase in (
+        "Editor",
+        "Admin",
+        "uploader_user_id",
+        "403 forbidden",
+        "media_in_use",
+        "FOR SHARE",
+    ):
+        assert phrase in description, phrase
 
 
 def test_public_and_auth_operations_are_explicitly_anonymous(spec: dict) -> None:
@@ -537,10 +600,19 @@ def test_admin_user_lifecycle_contract(spec: dict) -> None:
 
     patch = spec["components"]["schemas"]["UserPatch"]
     assert patch["minProperties"] == 1
-    assert set(patch["properties"]) == {"role", "disabled"}
-    assert spec["paths"]["/api/v1/admin/users/{id}"]["patch"]["requestBody"][
-        "content"
-    ]["application/json"]["schema"]["$ref"] == "#/components/schemas/UserPatch"
+    assert set(patch["properties"]) == {"name", "role", "disabled"}
+    name_property = patch["properties"]["name"]
+    assert name_property["type"] == "string"
+    assert name_property["minLength"] == 1
+    assert name_property["maxLength"] == 200
+    assert "control characters" in name_property["description"].lower()
+    patch_operation = spec["paths"]["/api/v1/admin/users/{id}"]["patch"]
+    assert "name" in patch_operation["summary"].lower()
+    assert "user.name_change" in patch_operation["description"]
+    assert "metadata" in patch_operation["description"].lower()
+    assert patch_operation["requestBody"]["content"]["application/json"]["schema"][
+        "$ref"
+    ] == "#/components/schemas/UserPatch"
 
     invite_create = spec["paths"]["/api/v1/admin/users/invites"]["post"]
     assert invite_create["responses"]["201"]["content"]["application/json"][
@@ -566,8 +638,25 @@ def test_enquiry_contract_covers_public_and_admin_operations(spec: dict) -> None
     assert public["security"] == []
     assert public["tags"] == ["Enquiries"]
     assert set(public["responses"]) >= {
-        "201", "400", "409", "422", "429", "503"
+        "201", "400", "401", "409", "422", "429", "503"
     }
+    headers = {
+        parameter["name"]: parameter
+        for parameter in public["parameters"]
+        if "name" in parameter
+    }
+    assert set(headers) == {"X-BFF-Secret", "X-Client-IP"}
+    assert headers["X-BFF-Secret"]["in"] == "header"
+    assert headers["X-BFF-Secret"]["required"] is True
+    assert headers["X-Client-IP"]["in"] == "header"
+    assert headers["X-Client-IP"]["required"] is True
+    assert headers["X-Client-IP"]["schema"]["maxLength"] == 64
+    assert "cf-connecting-ip" not in {name.lower() for name in headers}
+
+    codes = set(spec["components"]["schemas"]["Error"]["properties"]["code"]["enum"])
+    assert "invalid_client_ip" in codes
+    assert "Unauthorized" in spec["components"]["responses"]
+    assert public["responses"]["401"]["$ref"] == "#/components/responses/Unauthorized"
 
     rate_limited = spec["components"]["responses"]["RateLimited"]
     assert set(rate_limited["headers"]) == {
@@ -710,6 +799,37 @@ def test_public_content_read_contract(spec: dict) -> None:
     }
 
 
+def test_public_seo_contract_adds_the_absolute_social_image_url(spec: dict) -> None:
+    schemas = spec["components"]["schemas"]
+    admin = schemas["SEODefaults"]
+    assert set(admin["properties"]) == {
+        "meta_title",
+        "meta_description",
+        "default_social_image_media_id",
+    }
+    assert "default_social_image_url" not in admin["properties"]
+
+    public = schemas["PublicSEODefaults"]
+    assert public["allOf"][0]["$ref"] == "#/components/schemas/SEODefaults"
+    url = public["allOf"][1]["properties"]["default_social_image_url"]
+    assert url["type"] == ["string", "null"]
+    assert url["format"] == "uri"
+    assert "default_social_image_url" not in public["allOf"][1].get("required", [])
+
+    assert schemas["SiteSettingsPublic"]["properties"]["seo_defaults"]["$ref"] == (
+        "#/components/schemas/PublicSEODefaults"
+    )
+    assert schemas["Landing"]["properties"]["seo"]["$ref"] == (
+        "#/components/schemas/PublicSEODefaults"
+    )
+    assert schemas["LegalPage"]["properties"]["seo"]["$ref"] == (
+        "#/components/schemas/PublicSEODefaults"
+    )
+
+    admin_settings = schemas["SiteSettingsData"]["properties"]["seo_defaults"]
+    assert admin_settings["$ref"] == "#/components/schemas/SEODefaults"
+
+
 def test_media_contract_covers_upload_visibility_and_signed_urls(spec: dict) -> None:
     uploads = spec["paths"]["/api/v1/admin/media/uploads"]["post"]
     complete = spec["paths"]["/api/v1/admin/media"]["post"]
@@ -765,7 +885,7 @@ def test_media_contract_covers_upload_visibility_and_signed_urls(spec: dict) -> 
     delete = spec["paths"]["/api/v1/admin/media/{id}"]["delete"]
     assert listed["x-required-role"] == "Editor/Admin"
     assert detail["x-required-role"] == "Editor/Admin"
-    assert delete["x-required-role"] == "Admin"
+    assert delete["x-required-role"] == "Editor/Admin"
     assert delete["x-requires-mfa"] is True
     assert "409" in delete["responses"]
     query_names = {
@@ -801,9 +921,117 @@ def test_products_stay_off_the_public_surface(spec: dict) -> None:
     }
     assert "approved_for_uk" not in product["properties"]
 
+    approve_description = approve["description"].lower()
+    assert "preserves the draft author" in approve_description
+    assert "original draft author" in approve_description
+    assert "has no preserved author_id" not in approve_description
+    assert "naming the approver from the clone" not in approve_description
+
     order = spec["paths"]["/api/v1/admin/content/{collection}/order"]["post"]
     assert "products" in order["description"]
     publish = spec["paths"][
         "/api/v1/admin/content/{collection}/{id}/publish"
     ]["post"]
     assert "product" in publish["description"].lower()
+
+
+def test_content_summary_staff_approval_and_publish_readiness_contract(
+    spec: dict,
+) -> None:
+    schemas = spec["components"]["schemas"]
+    summary = schemas["ContentItemSummary"]
+    properties = summary["properties"]
+
+    staff = schemas["StaffApproval"]
+    assert set(staff["required"]) == {"approved_by", "approved_at"}
+    assert (
+        staff["properties"]["approved_by"]["$ref"]
+        == "#/components/schemas/UserSummary"
+    )
+    assert staff["properties"]["approved_at"]["type"] == "string"
+    assert staff["properties"]["approved_at"]["format"] == "date-time"
+
+    assert properties["requires_staff_approval"]["type"] == "boolean"
+    assert properties["requires_staff_approval"]["default"] is False
+    assert properties["staff_approval"]["oneOf"] == [
+        {"$ref": "#/components/schemas/StaffApproval"},
+        {"type": "null"},
+    ]
+    assert properties["draft_author"]["oneOf"] == [
+        {"$ref": "#/components/schemas/UserSummary"},
+        {"type": "null"},
+    ]
+    assert properties["can_publish"]["type"] == "boolean"
+    assert properties["can_publish"]["default"] is True
+    assert properties["publish_blocked_reason"]["oneOf"] == [
+        {"$ref": "#/components/schemas/PublishBlockedReason"},
+        {"type": "null"},
+    ]
+
+    reason = schemas["PublishBlockedReason"]
+    assert reason["type"] == "string"
+    assert set(reason["enum"]) == {
+        "staff_approval_required",
+        "client_approval_required",
+        "client_approval_expired",
+        "no_draft",
+        "already_published",
+        "invalid_stored_version",
+        "category_not_published",
+    }
+    reason_description = reason["description"].lower()
+    assert (
+        reason_description.index("no_draft")
+        < reason_description.index("already_published")
+        < reason_description.index("invalid_stored_version")
+        < reason_description.index("staff_approval_required")
+        < reason_description.index("client_approval_required")
+        < reason_description.index("client_approval_expired")
+        < reason_description.index("category_not_published")
+    )
+    assert "europe/london" in reason_description
+
+    detail = schemas["ContentItemDetail"]
+    assert {
+        "$ref": "#/components/schemas/ContentItemSummary"
+    } in detail["allOf"]
+
+    staff_description = properties["staff_approval"]["description"].lower()
+    assert "current draft" in staff_description
+    assert "legal" in staff_description and "product" in staff_description
+    draft_author_description = properties["draft_author"]["description"].lower()
+    assert "author" in draft_author_description
+    assert "legal-pages" in draft_author_description
+    assert "product" in draft_author_description
+    assert "null" in draft_author_description
+    assert "approver" in draft_author_description
+    assert "preserved `author_id`" in draft_author_description
+    assert "approval clone preserves" in draft_author_description
+    assert "legacy approved product" in draft_author_description
+    assert "report null rather than the approver" in draft_author_description
+    assert "has no preserved author_id" not in draft_author_description
+    assert "reports the clone's `created_by_user_id`" not in draft_author_description
+    assert "legal-pages" in properties["requires_staff_approval"]["description"]
+    assert "products" in properties["requires_staff_approval"]["description"]
+
+    readiness_description = (
+        properties["can_publish"]["description"]
+        + " "
+        + properties["publish_blocked_reason"]["description"]
+    ).lower()
+    assert "snapshot" in readiness_description
+    assert "current draft" in readiness_description
+    assert "server" in readiness_description
+    assert "stored" in readiness_description
+    assert "invalid_stored_version" in readiness_description
+    assert "not performed by list reads" not in readiness_description
+
+    publish = spec["paths"][
+        "/api/v1/admin/content/{collection}/{id}/publish"
+    ]["post"]
+    publish_description = publish["description"].lower()
+    assert "snapshot" in publish_description
+    assert "current draft" in publish_description
+    assert "stored" in publish_description
+    assert "invalid_stored_version" in publish_description
+    assert "exceptional stored-version validation" not in publish_description

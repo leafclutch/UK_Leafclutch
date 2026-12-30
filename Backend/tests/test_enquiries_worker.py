@@ -10,18 +10,21 @@ import pytest
 from sqlalchemy import text
 
 from app.db.ids import uuid7
-from app.models import Enquiry
-from app.services.email_templates import (
-    render_internal_alert,
-    render_visitor_confirmation,
+from app.db.models import Enquiry
+from app.features.enquiries.turnstile import (
+    CloudflareTurnstileVerifier,
+    TurnstileUnavailable,
 )
-from app.services.outbox import (
+from app.features.outbox.delivery import deliver_pending
+from app.features.outbox.sender import (
     EmailDeliveryError,
     EmailMessage,
     ResendEmailSender,
-    deliver_pending,
 )
-from app.services.turnstile import CloudflareTurnstileVerifier, TurnstileUnavailable
+from app.features.outbox.templates import (
+    render_internal_alert,
+    render_visitor_confirmation,
+)
 from tests.enquiry_helpers import (
     create_enquiry,
     create_outbox,
@@ -317,6 +320,58 @@ async def test_turnstile_adapter_verifies_with_cloudflare() -> None:
 async def test_turnstile_adapter_reports_an_outage() -> None:
     client = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(500))
+    )
+    verifier = CloudflareTurnstileVerifier(secret_key="test-secret", client=client)
+
+    with pytest.raises(TurnstileUnavailable):
+        await verifier.verify("token-value")
+    await client.aclose()
+
+
+@pytest.mark.parametrize(
+    ("status_code", "error_code"),
+    [
+        (200, "invalid-input-response"),
+        (200, "timeout-or-duplicate"),
+        (200, "missing-input-response"),
+        (400, "invalid-input-response"),
+    ],
+)
+async def test_turnstile_adapter_treats_token_errors_as_client_failures(
+    status_code: int, error_code: str
+) -> None:
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                status_code,
+                json={"success": False, "error-codes": [error_code]},
+            )
+        )
+    )
+    verifier = CloudflareTurnstileVerifier(secret_key="test-secret", client=client)
+
+    assert await verifier.verify("stale-token") is False
+    await client.aclose()
+
+
+@pytest.mark.parametrize(
+    ("status_code", "payload"),
+    [
+        (400, {"success": False, "error-codes": ["invalid-input-secret"]}),
+        (400, {"success": False, "error-codes": ["missing-input-secret"]}),
+        (400, {"success": False, "error-codes": ["bad-request"]}),
+        (200, {"success": False, "error-codes": ["internal-error"]}),
+        (500, {"success": False}),
+        (503, {"success": True}),
+    ],
+)
+async def test_turnstile_adapter_fails_closed_on_configuration_and_outages(
+    status_code: int, payload: dict
+) -> None:
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(status_code, json=payload)
+        )
     )
     verifier = CloudflareTurnstileVerifier(secret_key="test-secret", client=client)
 

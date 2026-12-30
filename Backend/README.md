@@ -1,6 +1,6 @@
 # Leafclutch UK backend — Phase 1 foundation
 
-FastAPI, SQLAlchemy 2.0 async, Alembic and Pydantic v2. The backend slices through P6.3 are implemented: Supabase ES256/JWKS bearer verification, the auth and admin user endpoints, published-only public content, `POST /api/v1/public/enquiries`, the Admin enquiry, content, media, project, proof, approval and product endpoints, the Admin audit read, the Resend outbox and retention workers, and Sentry error tracking. The P6.4/P6.5 operations and backup runbook and the P7.1 security review are in place; their launch blockers are open. The contract is in [`docs/api.md`](docs/api.md) and [`docs/openapi.yaml`](docs/openapi.yaml); `GET /health` and `GET /health/ready` are the operational routes. Supabase Auth is the staff identity provider; the Next.js BFF owns sign-in, TOTP, reset and its own HttpOnly session cookie, and FastAPI verifies Bearer JWTs. See [`docs/schema.md`](docs/schema.md) for the schema contract, [`docs/deployment.md`](docs/deployment.md) for the self-hosted FastAPI and Supabase runbook, and [`docs/security-review.md`](docs/security-review.md) for the security findings and launch blockers.
+FastAPI, SQLAlchemy 2.0 async, Alembic and Pydantic v2. The backend slices through P6.3b are implemented: Supabase ES256/JWKS bearer verification, the auth and admin user endpoints, published-only public content, `POST /api/v1/public/enquiries`, the Admin enquiry, content, media, project, proof, approval, product and dashboard endpoints, the Admin audit read, the Resend outbox and retention workers, and Sentry error tracking. Follow-ups B1, B2, B4, P1, P3, P4 and P5 are also implemented. The P6.4/P6.5 operations and backup runbook and the P7.1 security review are in place; their launch blockers are open. The contract is in [`docs/api.md`](docs/api.md) and [`docs/openapi.yaml`](docs/openapi.yaml); `GET /health` and `GET /health/ready` are the operational routes. Supabase Auth is the staff identity provider; the Next.js BFF owns sign-in, TOTP, reset and its own HttpOnly session cookie, and FastAPI verifies Bearer JWTs. See [`docs/schema.md`](docs/schema.md) for the schema contract, [`docs/deployment.md`](docs/deployment.md) for the self-hosted FastAPI and Supabase runbook, and [`docs/security-review.md`](docs/security-review.md) for the security findings and launch blockers.
 
 Approved stack deviation: FastAPI with SQLAlchemy and Alembic replaces PRD §9's Next.js route handlers and Prisma. No other stack change is approved; Next.js remains the frontend and Supabase remains Postgres, Storage and Auth.
 
@@ -39,7 +39,7 @@ uv run alembic upgrade head
 uv run alembic check
 ```
 
-There are five revisions: initial schema and guards, structural seeds, the Supabase Auth profile rewrite, the media-reference guard, and the session-revocation function; the head is `b4e7c2a9d1f5`. Never edit an applied revision.
+There are seven revisions: initial schema and guards, structural seeds, the Supabase Auth profile rewrite, the media-reference guard, the session-revocation function, the follow-up admin list indexes and the product version author; the head is `334652d7d6c9`. Never edit an applied revision.
 
 ## Create the first Admin
 
@@ -80,9 +80,10 @@ The API, email worker and retention job use `DATABASE_URL` (the `leafclutch_api`
 - `docs/deployment.md`: the self-hosted FastAPI, Supabase, backup/restore and production launch runbook.
 - `docs/security-review.md`: the Phase 1 security review, findings, launch blockers and accepted risks.
 - `docs/research/supabase-auth.md`: the researched Supabase Auth behaviour behind ADR 0007.
-- `app/models/`: all 27 SQLAlchemy tables; `app/models/supabase_auth.py` is a metadata-only stub for Supabase's `auth.users`.
-- `app/schemas/content.py`: strict section/proof JSONB unions and settings JSON models.
-- `app/db/public_reads.py`: canonical approval-aware public project/proof SQL.
+- `app/features/`: feature packages. Each package owns its router, Pydantic schemas, use cases and focused query/adapter modules; `content/collections/` holds one adapter per collection.
+- `app/adapters/`: external provider adapters shared across features (Supabase Admin).
+- `app/core/`, `app/db/`: cross-cutting configuration, errors, security, pagination, time, shared response contracts, sessions and public-read SQL.
+- `app/db/models/`: all 27 SQLAlchemy tables; `app/db/models/supabase_auth.py` is a metadata-only stub for Supabase's `auth.users`.
 - `migrations/versions/`: schema/guards, structural identity seeds and the Supabase Auth profile rewrite.
 - `tests/`: health, payload validation, auth (JWKS verifier, session, audit, invites), the Admin audit read, retention, Sentry redaction and real-Postgres invariant proofs.
 
